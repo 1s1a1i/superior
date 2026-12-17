@@ -31,7 +31,13 @@ export async function GET() {
       : null,
     // Runtime facts so UI snippets/links reflect the actual deployment instead of hardcoded paths.
     server: {
-      api_url: process.env.SUPERIOR_API_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"),
+      api_url:
+        process.env.SUPERIOR_API_URL ||
+        (process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+          : process.env.VERCEL_URL
+            ? `https://${process.env.VERCEL_URL}`
+            : "http://localhost:3000"),
       mcp_path: path.join(process.cwd(), "mcp", "server.mjs").replace(/\\/g, "/"),
       control_plane_url:
         process.env.HINDSIGHT_CP_URL ||
