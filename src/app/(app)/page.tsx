@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock,
-  GitPullRequest,
+  GitBranch,
   LayoutDashboard,
   Plug,
   RefreshCw,
@@ -23,8 +23,7 @@ import {
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -91,42 +90,27 @@ const COMPONENT_ICONS: Record<string, React.ComponentType<{ className?: string }
   intelligence: Bug,
   interface: Plug,
   frontend: LayoutDashboard,
-  integration: GitPullRequest,
+  integration: GitBranch,
 };
 
-const EVENT_META: Record<string, { icon: React.ComponentType<{ className?: string }>; cls: string }> = {
-  agent: { icon: Sparkles, cls: "bg-indigo-500/15 text-indigo-300" },
-  error: { icon: CircleAlert, cls: "bg-rose-500/15 text-rose-300" },
-  fix: { icon: ShieldCheck, cls: "bg-emerald-500/15 text-emerald-300" },
-  memory: { icon: BrainCircuit, cls: "bg-fuchsia-500/15 text-fuchsia-300" },
-  decision: { icon: Workflow, cls: "bg-violet-500/15 text-violet-300" },
-  task: { icon: CheckCircle2, cls: "bg-sky-500/15 text-sky-300" },
-  feature: { icon: Activity, cls: "bg-teal-500/15 text-teal-300" },
-  github: { icon: GitPullRequest, cls: "bg-zinc-500/15 text-zinc-300" },
-  system: { icon: Server, cls: "bg-zinc-500/15 text-zinc-300" },
+const EVENT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  agent: Sparkles,
+  error: CircleAlert,
+  fix: ShieldCheck,
+  memory: BrainCircuit,
+  decision: Workflow,
+  task: CheckCircle2,
+  feature: Activity,
+  github: GitBranch,
+  system: Server,
 };
 
-function KpiCard({
-  label,
-  icon: Icon,
-  children,
-  accent = "text-indigo-300",
-}: {
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  children: React.ReactNode;
-  accent?: string;
-}) {
+function KpiCard({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Card className="card-glow border-white/8 bg-card/80 py-0">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
-          <span className={`flex size-7 items-center justify-center rounded-lg bg-white/[0.05] ${accent}`}>
-            <Icon className="size-3.5" />
-          </span>
-        </div>
-        <div className="mt-2.5">{children}</div>
+    <Card className="py-0">
+      <CardContent className="p-5">
+        <div className="text-[12px] font-medium text-neutral-400">{label}</div>
+        <div className="mt-2">{children}</div>
       </CardContent>
     </Card>
   );
@@ -192,15 +176,19 @@ export default function OverviewPage() {
   if (!data) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-20 w-full" />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1400px]:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-28 w-full" />
+            <Skeleton key={i} className="h-28 rounded-xl" />
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <Skeleton className="h-80 xl:col-span-2" />
-          <Skeleton className="h-80" />
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+          <Skeleton className="h-80 rounded-xl xl:col-span-2" />
+          <Skeleton className="h-80 rounded-xl" />
         </div>
       </div>
     );
@@ -208,21 +196,20 @@ export default function OverviewPage() {
 
   const s = data.stats;
   const brief = pages?.pages?.find((p) => /project brief|brief|overview/i.test(p.name) && p.content) || pages?.pages?.find((p) => p.content);
-  const taskTotal = Math.max(1, s.tasksTotal);
-  const taskPct = Math.round((s.tasksDone / taskTotal) * 100);
+  const taskPct = Math.round((s.tasksDone / Math.max(1, s.tasksTotal)) * 100);
 
   return (
     <div>
       <PageHeader
-        eyebrow="Project intelligence · live"
+        eyebrow="Project intelligence"
         title="Superior"
         subtitle={`${data.project.tagline} Every agent reads from and writes to one Hindsight-powered brain — architecture, tasks, decisions, errors and verified fixes stay in sync.`}
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={syncGithub} disabled={syncing} className="h-8 border-white/10 bg-white/[0.03]">
+            <Button variant="outline" size="sm" onClick={syncGithub} disabled={syncing}>
               <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} /> {syncing ? "Syncing…" : "Sync GitHub"}
             </Button>
-            <Button size="sm" nativeButton={false} render={<Link href="/brain" />} className="h-8 bg-indigo-500 text-white hover:bg-indigo-400">
+            <Button size="sm" nativeButton={false} render={<Link href="/brain" />}>
               <Sparkles className="size-3.5" /> Ask the Brain
             </Button>
           </>
@@ -230,244 +217,250 @@ export default function OverviewPage() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Features shipped" icon={CheckCircle2} accent="text-emerald-300">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1400px]:grid-cols-4">
+        <KpiCard label="Features shipped">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[28px] font-semibold leading-none tracking-tight text-white">{s.featuresShipped}</span>
-            <span className="text-[13px] text-muted-foreground">/ {s.featuresTotal} features</span>
+            <span className="text-[13px] text-neutral-500">/ {s.featuresTotal} features</span>
           </div>
-          <Progress value={s.featuresAvgProgress} className="mt-3 h-1.5" />
-          <div className="mt-2 text-[11.5px] text-muted-foreground">
+          <Progress value={s.featuresAvgProgress} className="mt-3.5 h-1.5" />
+          <div className="mt-2.5 text-[12px] text-neutral-500">
             {s.featuresAvgProgress}% average completion · {data.features.filter((f) => f.status === "in_progress").length} in progress
           </div>
         </KpiCard>
 
-        <KpiCard label="Tasks complete" icon={Activity} accent="text-sky-300">
+        <KpiCard label="Tasks complete">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[28px] font-semibold leading-none tracking-tight text-white">{s.tasksDone}</span>
-            <span className="text-[13px] text-muted-foreground">/ {s.tasksTotal} tasks</span>
+            <span className="text-[13px] text-neutral-500">/ {s.tasksTotal} tasks</span>
           </div>
-          <Progress value={taskPct} className="mt-3 h-1.5" />
-          <div className="mt-2 flex items-center gap-2.5 text-[11.5px] text-muted-foreground">
-            <span className="text-amber-300">{s.tasksByStatus.in_progress || 0} in progress</span>
-            <span className="text-violet-300">{s.tasksByStatus.review || 0} in review</span>
+          <Progress value={taskPct} className="mt-3.5 h-1.5" />
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-neutral-500">
+            <span>{s.tasksByStatus.in_progress || 0} in progress</span>
+            <span className="text-neutral-700">·</span>
+            <span>{s.tasksByStatus.review || 0} in review</span>
+            <span className="text-neutral-700">·</span>
             <span>{s.tasksByStatus.todo || 0} todo</span>
           </div>
         </KpiCard>
 
-        <KpiCard label="Error intelligence" icon={ShieldCheck} accent="text-emerald-300">
+        <KpiCard label="Error intelligence">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[28px] font-semibold leading-none tracking-tight text-white">{s.verifiedFixes}</span>
-            <span className="text-[13px] text-muted-foreground">verified fixes</span>
+            <span className="text-[13px] text-neutral-500">verified fixes</span>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-            <Badge variant="outline" className="h-5 border-rose-500/25 bg-rose-500/10 px-1.5 text-[10.5px] text-rose-300">{s.errorsOpen} open</Badge>
-            <Badge variant="outline" className="h-5 border-amber-500/25 bg-amber-500/10 px-1.5 text-[10.5px] text-amber-300">{s.errorsInvestigating} investigating</Badge>
-            <Badge variant="outline" className="h-5 border-emerald-500/25 bg-emerald-500/10 px-1.5 text-[10.5px] text-emerald-300">{s.errorsResolved} resolved</Badge>
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+            <StatusBadge status="open" label={`${s.errorsOpen} open`} />
+            <StatusBadge status="investigating" label={`${s.errorsInvestigating} investigating`} />
+            <StatusBadge status="resolved" label={`${s.errorsResolved} resolved`} />
           </div>
-          <div className="mt-2 text-[11.5px] text-muted-foreground">{s.deadEnds} dead ends remembered — agents skip them</div>
+          <div className="mt-2.5 text-[12px] text-neutral-500">{s.deadEnds} dead ends remembered — agents skip them</div>
         </KpiCard>
 
-        <KpiCard label="Hindsight memory" icon={BrainCircuit} accent="text-fuchsia-300">
+        <KpiCard label="Hindsight memory">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-[28px] font-semibold leading-none tracking-tight text-white">{Math.max(s.memoryStored, Number(data.hindsight.stats?.total_nodes || 0))}</span>
-            <span className="text-[13px] text-muted-foreground">memories in {data.hindsight.bank}</span>
+            <span className="text-[28px] font-semibold leading-none tracking-tight text-white">
+              {Math.max(s.memoryStored, Number(data.hindsight.stats?.total_nodes || 0))}
+            </span>
+            <span className="text-[13px] text-neutral-500">memories in {data.hindsight.bank}</span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-[11.5px]">
-            <span className={`inline-flex items-center gap-1.5 ${data.hindsight.ok ? "text-emerald-300" : "text-rose-300"}`}>
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+            <span className="inline-flex items-center gap-1.5 text-neutral-300">
               <span className={`size-1.5 rounded-full ${data.hindsight.ok ? "bg-emerald-400" : "bg-rose-400"}`} />
               {data.hindsight.ok ? "Hindsight online" : "Hindsight offline"}
             </span>
-            <span className="text-muted-foreground">· {data.pages.length} living pages</span>
+            <span className="text-neutral-700">·</span>
+            <span className="text-neutral-500">{data.pages.length} living pages</span>
           </div>
-          <div className="mt-2 text-[11.5px] text-muted-foreground">{s.memoryStored} of {s.memoryTotal} project writes mirrored</div>
+          <div className="mt-2.5 text-[12px] text-neutral-500">
+            {s.memoryStored} of {s.memoryTotal} project writes mirrored
+          </div>
         </KpiCard>
       </div>
 
       {/* Brief + focus */}
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="card-glow border-white/8 bg-card/80 xl:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
             <div>
-              <div className="mb-1 flex items-center gap-2">
-                <Badge variant="outline" className="h-5 border-fuchsia-500/25 bg-fuchsia-500/10 px-1.5 text-[10px] uppercase tracking-wider text-fuchsia-300">
-                  Living page · Hindsight
-                </Badge>
-                {(brief?.last_refreshed_at || brief) && <span className="text-[11px] text-muted-foreground">refreshed {timeAgo(brief?.last_refreshed_at)}</span>}
+              <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-500">
+                <BrainCircuit className="size-3.5" /> Living page · Hindsight
+                {(brief?.last_refreshed_at || brief) && (
+                  <span className="normal-case tracking-normal text-neutral-500">· refreshed {timeAgo(brief?.last_refreshed_at)}</span>
+                )}
               </div>
-              <CardTitle className="text-[15px] text-white">{brief?.name || "Project Brief"}</CardTitle>
+              <h2 className="text-[16px] font-semibold tracking-tight text-white">{brief?.name || "Project Brief"}</h2>
             </div>
-            <div className="flex items-center gap-1.5">
-              <Button variant="ghost" size="sm" onClick={refreshPages} disabled={refreshing} className="h-7 px-2 text-[11.5px] text-muted-foreground hover:text-foreground">
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="xs" onClick={refreshPages} disabled={refreshing}>
                 <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh
               </Button>
-              <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/brain" />} className="h-7 px-2 text-[11.5px] text-indigo-300 hover:text-indigo-200">
+              <Button variant="ghost" size="xs" nativeButton={false} render={<Link href="/brain" />} className="text-neutral-200 hover:text-white">
                 Open Brain <ArrowUpRight className="size-3" />
               </Button>
             </div>
-          </CardHeader>
-          <CardContent className="max-h-[330px] overflow-y-auto pr-4 scroll-thin">
+          </div>
+          <div className="scroll-thin mt-3 max-h-[340px] overflow-y-auto px-5 pb-5">
             {brief ? (
               <Markdown>{brief.content}</Markdown>
             ) : (
-              <div className="flex flex-col items-start gap-2 py-6 text-[13px] text-muted-foreground">
-                <span className="inline-flex items-center gap-2 text-indigo-300">
+              <div className="flex flex-col items-start gap-2 py-8 text-[13px] text-neutral-400">
+                <span className="inline-flex items-center gap-2 text-neutral-200">
                   <Sparkles className="size-4" /> {data.hindsight.ok ? "Hindsight is synthesising the Project Brief from memory…" : "Hindsight is offline — start the memory engine on :8888."}
                 </span>
-                <span className="text-[12px] leading-relaxed">
+                <span className="max-w-lg text-[12.5px] leading-relaxed text-neutral-500">
                   Living pages are written by Hindsight from consolidated observations (architecture, decisions, error playbooks) and rewritten automatically as the project learns.
                 </span>
               </div>
             )}
-          </CardContent>
+          </div>
         </Card>
 
-        <Card className="border-white/8 bg-card/80">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-[14px] text-white">Current focus</CardTitle>
-              <Link href="/work" className="text-[11.5px] text-indigo-300 hover:text-indigo-200">
-                Work board →
-              </Link>
+        <Card>
+          <div className="flex items-center justify-between px-5 pt-5">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Current focus</h2>
+              <p className="mt-0.5 text-[12px] text-neutral-500">What the agents are moving right now</p>
             </div>
-            <div className="text-[11.5px] text-muted-foreground">What the agents are moving right now</div>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {data.focus.length === 0 && <div className="py-6 text-center text-[12.5px] text-muted-foreground">Nothing in flight — pick something from the backlog.</div>}
-            {data.focus.slice(0, 5).map((t) => (
-              <div key={t.id} className="rounded-lg border border-white/7 bg-white/[0.025] p-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="mb-0.5 flex items-center gap-1.5">
-                      <span className="mono text-[10.5px] text-muted-foreground">{t.id}</span>
+            <Button variant="ghost" size="xs" nativeButton={false} render={<Link href="/work" />}>
+              Board <ArrowRight className="size-3" />
+            </Button>
+          </div>
+          <div className="mt-2 px-5 pb-3">
+            {data.focus.length === 0 && (
+              <div className="py-10 text-center text-[12.5px] text-neutral-500">Nothing in flight — pick something from the backlog.</div>
+            )}
+            <div className="divide-y divide-white/[0.06]">
+              {data.focus.slice(0, 5).map((t) => (
+                <div key={t.id} className="py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="mono text-[11px] text-neutral-500">{t.id}</span>
                       <PriorityBadge priority={t.priority} />
                     </div>
-                    <div className="text-[12.5px] font-medium leading-snug text-foreground">{t.title}</div>
+                    <StatusBadge status={t.status} />
                   </div>
-                  <StatusBadge status={t.status} />
+                  <div className="mt-1.5 text-[13px] font-medium leading-snug text-neutral-100">{t.title}</div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <AgentPill name={t.assignee || "Unassigned"} />
+                    <span className="truncate text-[11px] text-neutral-500">{t.feature_name || ""}</span>
+                  </div>
                 </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <AgentPill name={t.assignee || "Unassigned"} />
-                  <span className="truncate text-[10.5px] text-muted-foreground">{t.feature_name || ""}</span>
-                </div>
-              </div>
-            ))}
-          </CardContent>
+              ))}
+            </div>
+          </div>
         </Card>
       </div>
 
       {/* Momentum + errors/agents */}
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="border-white/8 bg-card/80 xl:col-span-2">
-          <CardHeader className="pb-1">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-[14px] text-white">Momentum</CardTitle>
-                <div className="mt-0.5 text-[11.5px] text-muted-foreground">Knowledge captured into Hindsight vs. tasks completed — last 7 days</div>
-              </div>
-              <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[var(--chart-1)]" /> Memories</span>
-                <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-sm bg-[var(--chart-2)]" /> Tasks done</span>
-              </div>
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Momentum</h2>
+              <p className="mt-0.5 text-[12px] text-neutral-500">Knowledge captured into Hindsight vs. tasks completed — last 7 days</p>
             </div>
-          </CardHeader>
-          <CardContent className="pt-2">
-            <ChartContainer config={chartConfig} className="h-[210px] w-full">
+            <div className="flex items-center gap-3 text-[11.5px] text-neutral-400">
+              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--chart-1)]" /> Memories</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--chart-2)]" /> Tasks done</span>
+            </div>
+          </div>
+          <div className="px-3 pb-4 pt-3 sm:px-5">
+            <ChartContainer config={chartConfig} className="h-[220px] w-full">
               <BarChart data={data.velocity} barGap={4}>
                 <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} fontSize={11} />
-                <YAxis tickLine={false} axisLine={false} width={24} fontSize={11} allowDecimals={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} fontSize={11} stroke="#8a8a8a" />
+                <YAxis tickLine={false} axisLine={false} width={24} fontSize={11} allowDecimals={false} stroke="#8a8a8a" />
                 <ChartTooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTooltipContent />} />
-                <Bar dataKey="memories" fill="var(--color-memories)" radius={[5, 5, 0, 0]} maxBarSize={26} />
-                <Bar dataKey="done" fill="var(--color-done)" radius={[5, 5, 0, 0]} maxBarSize={26} />
+                <Bar dataKey="memories" fill="var(--color-memories)" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                <Bar dataKey="done" fill="var(--color-done)" radius={[4, 4, 0, 0]} maxBarSize={24} />
               </BarChart>
             </ChartContainer>
-          </CardContent>
+          </div>
         </Card>
 
-        <div className="space-y-4">
-          <Card className="border-white/8 bg-card/80">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-[14px] text-white">Open error cases</CardTitle>
-                <Link href="/errors" className="text-[11.5px] text-indigo-300 hover:text-indigo-200">
-                  All cases →
-                </Link>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {data.openErrors.length === 0 && <div className="py-4 text-center text-[12.5px] text-muted-foreground">No open errors — brain is clean.</div>}
-              {data.openErrors.slice(0, 3).map((e) => (
-                <Link key={e.id} href={`/errors/${e.id}`} className="block rounded-lg border border-white/7 bg-white/[0.025] p-2.5 transition-colors hover:border-white/15 hover:bg-white/[0.045]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="mono text-[10.5px] text-muted-foreground">{e.id}</span>
-                    <div className="flex items-center gap-1.5">
-                      <StatusBadge status={e.severity} />
-                      <StatusBadge status={e.status} />
+        <div className="space-y-3">
+          <Card>
+            <div className="flex items-center justify-between px-5 pt-5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Open error cases</h2>
+              <Button variant="ghost" size="xs" nativeButton={false} render={<Link href="/errors" />}>
+                All cases <ArrowRight className="size-3" />
+              </Button>
+            </div>
+            <div className="mt-1 px-5 pb-3">
+              {data.openErrors.length === 0 && <div className="py-6 text-center text-[12.5px] text-neutral-500">No open errors — brain is clean.</div>}
+              <div className="divide-y divide-white/[0.06]">
+                {data.openErrors.slice(0, 3).map((e) => (
+                  <Link key={e.id} href={`/errors/${e.id}`} className="group block py-3 transition-colors">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="mono text-[11px] text-neutral-500">{e.id}</span>
+                      <div className="flex items-center gap-1.5">
+                        <StatusBadge status={e.severity} />
+                        <StatusBadge status={e.status} />
+                      </div>
                     </div>
-                  </div>
-                  <div className="mt-1 line-clamp-2 text-[12.5px] font-medium leading-snug text-foreground">{e.title}</div>
-                  <div className="mt-1.5 text-[11px] text-muted-foreground">
-                    {e.attempts_count} attempt{e.attempts_count === 1 ? "" : "s"} · {e.dead_end_count} dead end{e.dead_end_count === 1 ? "" : "s"} · recurred ×{e.recurrence_count}
-                  </div>
-                </Link>
-              ))}
-            </CardContent>
+                    <div className="mt-1.5 line-clamp-2 text-[13px] font-medium leading-snug text-neutral-100 group-hover:text-white">{e.title}</div>
+                    <div className="mt-1.5 text-[11.5px] text-neutral-500">
+                      {e.attempts_count} attempt{e.attempts_count === 1 ? "" : "s"} · {e.dead_end_count} dead end{e.dead_end_count === 1 ? "" : "s"} · recurred ×{e.recurrence_count}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
           </Card>
 
-          <Card className="border-white/8 bg-card/80">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-[14px] text-white">Agents in sync</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+          <Card>
+            <div className="px-5 pt-5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Agents in sync</h2>
+            </div>
+            <div className="mt-2 px-5 pb-4">
               {data.agents.slice(0, 5).map((a) => (
-                <div key={a.name} className="flex items-center justify-between rounded-lg px-1 py-1">
+                <div key={a.name} className="flex items-center justify-between py-2">
                   <AgentPill name={a.name} />
                   <div className="text-right">
-                    <div className="text-[11.5px] text-foreground/90">{a.actions} actions</div>
-                    <div className="text-[10.5px] text-muted-foreground">active {timeAgo(a.last_active)}</div>
+                    <div className="text-[12px] text-neutral-300">{a.actions} actions</div>
+                    <div className="text-[11px] text-neutral-500">{timeAgo(a.last_active)}</div>
                   </div>
                 </div>
               ))}
-              <Link href="/agents" className="mt-1 flex items-center justify-center gap-1 rounded-lg border border-dashed border-white/10 py-2 text-[11.5px] text-muted-foreground transition-colors hover:border-white/20 hover:text-foreground">
+              <Link
+                href="/agents"
+                className="mt-2 flex items-center justify-center gap-1.5 rounded-full border border-white/[0.08] py-2 text-[12px] text-neutral-300 transition-colors hover:border-white/20 hover:text-white"
+              >
                 Connect another agent <ArrowRight className="size-3" />
               </Link>
-            </CardContent>
+            </div>
           </Card>
         </div>
       </div>
 
       {/* Architecture */}
-      <div className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
+      <div className="mt-8">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-[15px] font-semibold tracking-tight text-white">Architecture at a glance</h2>
-            <p className="text-[12px] text-muted-foreground">The components agents are told about the moment they connect.</p>
+            <h2 className="text-[16px] font-semibold tracking-tight text-white">Architecture at a glance</h2>
+            <p className="mt-0.5 text-[12.5px] text-neutral-500">The components agents are told about the moment they connect.</p>
           </div>
-          <Badge variant="outline" className="h-5 border-white/10 px-2 text-[10.5px] text-muted-foreground">{data.components.length} components</Badge>
+          <span className="rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] text-neutral-400">{data.components.length} components</span>
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1400px]:grid-cols-3">
           {data.components.map((c) => {
             const Icon = COMPONENT_ICONS[c.kind] || Server;
             return (
-              <Card key={c.id} className="border-white/8 bg-card/70 py-0">
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-2">
+              <Card key={c.id} className="py-0">
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-300">
-                        <Icon className="size-4" />
-                      </span>
-                      <div>
-                        <div className="text-[13px] font-semibold text-foreground">{c.name}</div>
-                        <div className="mono text-[10px] uppercase tracking-wider text-muted-foreground">{c.id} · {c.kind}</div>
-                      </div>
+                      <Icon className="size-4 shrink-0 text-neutral-400" />
+                      <div className="text-[13.5px] font-semibold text-neutral-100">{c.name}</div>
                     </div>
-                    <span className={`mt-1 inline-flex items-center gap-1 text-[10.5px] ${c.status === "running" ? "text-emerald-300" : "text-sky-300"}`}>
+                    <span className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-500">
                       <span className={`size-1.5 rounded-full ${c.status === "running" ? "bg-emerald-400" : "bg-sky-400"}`} /> {c.status}
                     </span>
                   </div>
-                  <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">{c.description}</p>
-                  <div className="mono mt-2.5 rounded-md bg-white/[0.03] px-2 py-1.5 text-[10.5px] leading-relaxed text-foreground/70">{c.tech}</div>
+                  <p className="mt-2.5 text-[12.5px] leading-relaxed text-neutral-400">{c.description}</p>
+                  <div className="mono mt-3 text-[11px] leading-relaxed text-neutral-500">{c.tech}</div>
+                  <div className="mono mt-1 text-[10.5px] text-neutral-600">{c.id} · {c.kind}</div>
                 </CardContent>
               </Card>
             );
@@ -476,31 +469,28 @@ export default function OverviewPage() {
       </div>
 
       {/* Activity */}
-      <div className="mt-6">
-        <Card className="border-white/8 bg-card/80">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-[14px] text-white">Recent activity</CardTitle>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Clock className="size-3" /> live from the event log
-              </span>
-            </div>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-x-8 gap-y-0 md:grid-cols-2">
+      <div className="mt-8">
+        <Card>
+          <div className="flex items-center justify-between px-5 pt-5">
+            <h2 className="text-[15px] font-semibold tracking-tight text-white">Recent activity</h2>
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-neutral-500">
+              <Clock className="size-3" /> live from the event log
+            </span>
+          </div>
+          <div className="mt-1 grid grid-cols-1 gap-x-8 px-5 pb-3 md:grid-cols-2">
             {data.recentEvents.map((ev) => {
-              const meta = EVENT_META[ev.kind] || EVENT_META.system;
-              const Icon = meta.icon;
+              const Icon = EVENT_ICONS[ev.kind] || Server;
               return (
-                <div key={ev.id} className="flex items-start gap-3 border-b border-white/[0.05] py-2.5 last:border-0">
-                  <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg ${meta.cls}`}>
+                <div key={ev.id} className="flex items-start gap-3 border-b border-white/[0.06] py-3 last:border-0">
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-neutral-300">
                     <Icon className="size-3.5" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[12.5px] font-medium text-foreground">{ev.title}</span>
-                      <span className="shrink-0 text-[10.5px] text-muted-foreground">{timeAgo(ev.created_at)}</span>
+                      <span className="truncate text-[12.5px] font-medium text-neutral-100">{ev.title}</span>
+                      <span className="shrink-0 text-[11px] text-neutral-500">{timeAgo(ev.created_at)}</span>
                     </div>
-                    <div className="truncate text-[11.5px] text-muted-foreground">{ev.detail}</div>
+                    <div className="truncate text-[12px] text-neutral-500">{ev.detail}</div>
                   </div>
                   <div className="mt-0.5 shrink-0">
                     <AgentAvatar name={ev.actor || "System"} />
@@ -508,7 +498,7 @@ export default function OverviewPage() {
                 </div>
               );
             })}
-          </CardContent>
+          </div>
         </Card>
       </div>
     </div>

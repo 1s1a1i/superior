@@ -3,13 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  ArrowRight,
-  BrainCircuit,
+  ArrowUpRight,
   Check,
   Copy,
-  ExternalLink,
-  GitBranch,
-  Plug,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -17,8 +13,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentAvatar, AgentPill, PageHeader } from "@/components/ui-kit";
 import { timeAgo } from "@/lib/format";
@@ -43,7 +38,7 @@ command = "node"
 args = ["${PATH}"]
 env = { SUPERIOR_API_URL = "http://localhost:3000", SUPERIOR_AGENT_NAME = "codex" }
 startup_timeout_sec = 20
-tool_timeout_sec = 120`,
+tool_timeout_sec = 180`,
     note: "Codex reads TOML under [mcp_servers.<name>] — a Claude-style mcpServers JSON block is silently ignored (that was error E-103).",
   },
   opencode: {
@@ -52,18 +47,20 @@ tool_timeout_sec = 120`,
     code: `{
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "superior": {
-      "type": "local",
-      "command": ["node", "${PATH}"],
-      "enabled": true,
-      "environment": {
-        "SUPERIOR_API_URL": "http://localhost:3000",
-        "SUPERIOR_AGENT_NAME": "opencode"
+    "servers": {
+      "superior": {
+        "type": "local",
+        "command": ["node", "${PATH}"],
+        "enabled": true,
+        "environment": {
+          "SUPERIOR_API_URL": "http://localhost:3000",
+          "SUPERIOR_AGENT_NAME": "opencode"
+        }
       }
     }
   }
 }`,
-    note: "Project-level or global opencode.json. Restart OpenCode after adding the server.",
+    note: "Merged into your OpenCode config automatically. Restart OpenCode after adding or editing the server.",
   },
 };
 
@@ -83,12 +80,8 @@ const TOOLS: { name: string; desc: string; tag: string }[] = [
   { name: "log_progress", desc: "Append a progress log entry to the project timeline and memory stream.", tag: "write" },
 ];
 
-const TAG_COLORS: Record<string, string> = {
-  read: "border-sky-500/25 bg-sky-500/10 text-sky-300",
-  write: "border-fuchsia-500/25 bg-fuchsia-500/10 text-fuchsia-300",
-  "error-intel": "border-rose-500/25 bg-rose-500/10 text-rose-300",
-  work: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-};
+const TAB_CLASS =
+  "h-8 flex-none rounded-full border-0 px-3.5 text-[12.5px] font-medium text-neutral-400 shadow-none transition-colors hover:bg-transparent hover:text-neutral-200 data-active:border-0 data-active:bg-white/[0.1] data-active:text-white dark:data-active:border-0 dark:data-active:bg-white/[0.1] dark:data-active:text-white dark:data-active:shadow-none";
 
 interface EventRow {
   id: number;
@@ -148,10 +141,10 @@ export default function AgentsPage() {
         subtitle="Superior exposes its project brain through an MCP server. Claude Code, Codex, OpenCode or any MCP client gets the same context on connect, and every write flows back into Hindsight for the next agent."
         actions={
           <>
-            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
-              <ExternalLink className="size-3.5" /> Hindsight Explorer
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />}>
+              <ArrowUpRight className="size-3.5" /> Hindsight explorer
             </Button>
-            <Button variant="outline" size="sm" onClick={load} className="h-8 border-white/10 bg-white/[0.03]">
+            <Button variant="outline" size="sm" onClick={load}>
               <RefreshCw className="size-3.5" /> Refresh activity
             </Button>
           </>
@@ -159,186 +152,168 @@ export default function AgentsPage() {
       />
 
       {/* Flow */}
-      <div className="mb-5 grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
         {[
           {
             n: "01",
             icon: Sparkles,
             title: "Recall before working",
             text: "A new session calls get_project_context and recall_memory. It learns what shipped, what is in flight, which decisions are settled and which dead ends not to retry.",
-            tint: "text-indigo-300 bg-indigo-500/12",
           },
           {
             n: "02",
             icon: Workflow,
             title: "Work & record attempts",
             text: "While working it reports errors (fingerprinted & deduped), records each debugging attempt, and moves tasks. Failures are kept as dead ends on purpose.",
-            tint: "text-amber-300 bg-amber-500/12",
           },
           {
             n: "03",
             icon: ShieldCheck,
             title: "Verify & teach the brain",
             text: "Only verify_fix with evidence marks a case resolved. Superior sync-retains the case into Hindsight and refreshes the Known Failure Patterns page for every future agent.",
-            tint: "text-emerald-300 bg-emerald-500/12",
           },
-        ].map((s, i) => (
-          <Card key={s.n} className="relative border-white/8 bg-card/75 py-0">
-            <CardContent className="p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <span className={`flex size-8 items-center justify-center rounded-lg ${s.tint}`}>
-                  <s.icon className="size-4" />
-                </span>
-                <span className="mono text-[10.5px] text-muted-foreground/70">{s.n}</span>
+        ].map((s) => (
+          <Card key={s.n} className="py-0">
+            <div className="p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <s.icon className="size-4 text-neutral-400" />
+                <span className="mono text-[11px] text-neutral-600">{s.n}</span>
               </div>
-              <div className="text-[13.5px] font-semibold text-white">{s.title}</div>
-              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{s.text}</p>
-            </CardContent>
-            {i < 2 && (
-              <span className="absolute -right-2.5 top-1/2 z-10 hidden size-5 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-background text-muted-foreground lg:flex">
-                <ArrowRight className="size-3" />
-              </span>
-            )}
+              <div className="text-[14px] font-semibold text-white">{s.title}</div>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-400">{s.text}</p>
+            </div>
           </Card>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        {/* Left: connect + tools */}
-        <div className="space-y-4 xl:col-span-2">
-          <Card className="card-glow border-white/8 bg-card/80">
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-[14px] text-white">
-                <Plug className="size-4 text-indigo-300" /> Connect an agent to Superior
-              </CardTitle>
-              <p className="text-[11.5px] text-muted-foreground">
-                The MCP server runs locally over stdio and talks to this app on <span className="mono">:3000</span>. No extra process to host.
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        {/* Left column */}
+        <div className="space-y-3 xl:col-span-2">
+          <Card className="py-0">
+            <div className="px-5 pt-5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Connect an agent to Superior</h2>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-neutral-500">
+                The MCP server runs locally over stdio and talks to this app on <span className="mono text-neutral-400">:3000</span>. No extra process to host.
               </p>
-            </CardHeader>
-            <CardContent>
+            </div>
+            <div className="px-5 pb-5 pt-4">
               <Tabs defaultValue="claude">
-                <TabsList className="h-9 bg-white/[0.04] p-1">
+                <TabsList className="no-scrollbar h-10 max-w-full justify-start overflow-x-auto rounded-full border border-white/[0.07] bg-white/[0.03] p-1">
                   {Object.entries(SNIPPETS).map(([k, v]) => (
-                    <TabsTrigger key={k} value={k} className="px-3 text-[12px]">
+                    <TabsTrigger key={k} value={k} className={TAB_CLASS}>
                       {v.label}
                     </TabsTrigger>
                   ))}
                 </TabsList>
                 {Object.entries(SNIPPETS).map(([k, v]) => (
                   <TabsContent key={k} value={k} className="mt-3">
-                    <div className="overflow-hidden rounded-xl border border-white/8 bg-black/35">
-                      <div className="flex items-center justify-between border-b border-white/8 bg-white/[0.025] px-3 py-2">
-                        <span className="mono inline-flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#1a1a1a]">
+                      <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2">
+                        <span className="mono inline-flex items-center gap-2 text-[11px] text-neutral-500">
                           <Terminal className="size-3.5" /> {v.file}
                         </span>
-                        <Button variant="ghost" size="sm" onClick={() => copy(v.code, k)} className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground">
-                          {copied === k ? <Check className="size-3 text-emerald-300" /> : <Copy className="size-3" />} {copied === k ? "Copied" : "Copy"}
+                        <Button variant="ghost" size="xs" onClick={() => copy(v.code, k)}>
+                          {copied === k ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />} {copied === k ? "Copied" : "Copy"}
                         </Button>
                       </div>
-                      <pre className="scroll-thin overflow-x-auto p-3.5 text-[11.5px] leading-relaxed text-foreground/85">{v.code}</pre>
+                      <pre className="scroll-thin overflow-x-auto p-4 text-[11.5px] leading-relaxed text-neutral-300">{v.code}</pre>
                     </div>
-                    <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">{v.note}</p>
+                    <p className="mt-2.5 text-[12px] leading-relaxed text-neutral-500">{v.note}</p>
                   </TabsContent>
                 ))}
               </Tabs>
-              <div className="mt-3 rounded-lg border border-white/8 bg-white/[0.025] px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
-                <span className="font-medium text-foreground/85">Handoff demo:</span> ask Claude Code to debug an open error (“Use Superior: report the error, record what you tried, verify the fix with evidence”), then start a fresh Codex or OpenCode session and ask what is known about that error. It recalls the dead ends and the verified fix — no re-debugging.
+              <div className="mt-4 rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-3 text-[12px] leading-relaxed text-neutral-400">
+                <span className="font-medium text-neutral-200">Handoff demo:</span> run <span className="mono text-neutral-300">node scripts/demo-handoff.mjs --reset</span> then{" "}
+                <span className="mono text-neutral-300">node scripts/demo-handoff.mjs</span>. Claude Code verifies a fix for E-104 through the MCP server, then a fresh Codex
+                session recalls the dead ends and the verified fix — no re-debugging.
               </div>
-            </CardContent>
+            </div>
           </Card>
 
-          <Card className="border-white/8 bg-card/80">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-[14px] text-white">
-                  <BrainCircuit className="size-4 text-fuchsia-300" /> Tools exposed by the Superior MCP server
-                </CardTitle>
-                <Badge variant="outline" className="h-5 border-white/10 px-2 text-[10.5px] text-muted-foreground">{TOOLS.length} tools</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <Card className="py-0">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Tools exposed by the Superior MCP server</h2>
+              <span className="rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] text-neutral-400">{TOOLS.length} tools</span>
+            </div>
+            <div className="grid grid-cols-1 gap-x-6 px-5 py-1 md:grid-cols-2">
               {TOOLS.map((t) => (
-                <div key={t.name} className="rounded-lg border border-white/7 bg-white/[0.02] p-2.5">
+                <div key={t.name} className="border-b border-white/[0.06] py-3.5 md:[&:nth-last-child(-n+1)]:border-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="mono text-[11.5px] font-medium text-indigo-200">{t.name}</span>
-                    <Badge variant="outline" className={`h-4.5 px-1.5 text-[9.5px] ${TAG_COLORS[t.tag]}`}>{t.tag}</Badge>
+                    <span className="mono text-[12px] font-medium text-neutral-100">{t.name}</span>
+                    <span className="text-[10.5px] text-neutral-600">{t.tag}</span>
                   </div>
-                  <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{t.desc}</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">{t.desc}</p>
                 </div>
               ))}
-            </CardContent>
+            </div>
           </Card>
         </div>
 
-        {/* Right: agents + hindsight layer */}
-        <div className="space-y-4">
-          <Card className="border-white/8 bg-card/80">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-[14px] text-white">Agents in sync</CardTitle>
-              <p className="text-[11.5px] text-muted-foreground">Who has been reading and writing the brain</p>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {agentStats.size === 0 && <div className="py-3 text-center text-[12px] text-muted-foreground">No agent activity recorded yet.</div>}
+        {/* Right column */}
+        <div className="space-y-3">
+          <Card className="py-0">
+            <div className="px-5 pt-5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Agents in sync</h2>
+              <p className="mt-0.5 text-[12px] text-neutral-500">Who has been reading and writing the brain</p>
+            </div>
+            <div className="mt-2 px-5 pb-5">
+              {agentStats.size === 0 && <div className="py-4 text-center text-[12.5px] text-neutral-500">No agent activity recorded yet.</div>}
               {[...agentStats.entries()].map(([name, s]) => (
-                <div key={name} className="flex items-center justify-between rounded-lg border border-white/7 bg-white/[0.025] px-3 py-2">
+                <div key={name} className="flex items-center justify-between border-b border-white/[0.06] py-3 last:border-0">
                   <AgentPill name={name} />
                   <div className="text-right">
-                    <div className="text-[11.5px] text-foreground/90">{s.actions} actions</div>
-                    <div className="text-[10.5px] text-muted-foreground">{timeAgo(s.last)}</div>
+                    <div className="text-[12px] text-neutral-300">{s.actions} actions</div>
+                    <div className="text-[11px] text-neutral-500">{timeAgo(s.last)}</div>
                   </div>
                 </div>
               ))}
-              <div className="mt-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                Connect Claude Code, Codex and OpenCode to the same project — every action lands in this same event log and Hindsight bank.
-              </div>
-            </CardContent>
+              <p className="mt-3 rounded-xl border border-dashed border-white/[0.08] px-3.5 py-3 text-[11.5px] leading-relaxed text-neutral-500">
+                Connect Claude Code, Codex and OpenCode to the same project — every action lands in this event log and the same Hindsight bank.
+              </p>
+            </div>
           </Card>
 
-          <Card className="border-white/8 bg-card/80">
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-[14px] text-white">
-                <GitBranch className="size-4 text-emerald-300" /> Hindsight native layer
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5 text-[12px]">
-              <Row label="API server" value="http://localhost:8888" />
-              <Row label="Memory bank" value="superior" mono />
-              <Row label="Bank MCP" value="http://localhost:8888/mcp/superior/" mono />
-              <Row label="Control Plane" value="http://localhost:9999" />
-              <div className="rounded-lg border border-white/8 bg-white/[0.025] px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
-                Superior owns the typed workflow layer (errors, tasks, decisions). Hindsight owns memory: retain · recall · reflect · observations · living Pages. Both are inspectable and open.
+          <Card className="py-0">
+            <div className="px-5 pt-5">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Hindsight native layer</h2>
+            </div>
+            <div className="px-5 pb-5 pt-3">
+              <div className="divide-y divide-white/[0.06] text-[12px]">
+                <Row label="API server" value="http://localhost:8888" />
+                <Row label="Memory bank" value="superior" mono />
+                <Row label="Bank MCP" value="http://localhost:8888/mcp/superior/" mono />
+                <Row label="Control Plane" value="http://localhost:9999" />
               </div>
-            </CardContent>
+              <p className="mt-3.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-[12px] leading-relaxed text-neutral-500">
+                Superior owns the typed workflow layer (errors, tasks, decisions). Hindsight owns memory: retain · recall · reflect · observations · living Pages. Both are open and inspectable.
+              </p>
+            </div>
           </Card>
         </div>
       </div>
 
-      {/* Activity table */}
-      <Card className="mt-4 border-white/8 bg-card/80">
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-[14px] text-white">Agent &amp; project activity</CardTitle>
-            <span className="text-[11px] text-muted-foreground">Latest {Math.min(agentEvents.length, 14)} events</span>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="divide-y divide-white/[0.05]">
-            {agentEvents.slice(0, 14).map((e) => (
-              <div key={e.id} className="flex items-start gap-3 px-4 py-2.5">
-                <AgentAvatar name={e.actor || "System"} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-[12px] font-medium text-foreground/95">{e.actor}</span>
-                    <span className="text-[12.5px] text-foreground/85">{e.title}</span>
-                  </div>
-                  <div className="truncate text-[11.5px] text-muted-foreground">{e.detail}</div>
+      {/* Activity */}
+      <Card className="mt-3 py-0">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+          <h2 className="text-[15px] font-semibold tracking-tight text-white">Agent &amp; project activity</h2>
+          <span className="text-[11.5px] text-neutral-500">Latest {Math.min(agentEvents.length, 14)} events</span>
+        </div>
+        <div className="divide-y divide-white/[0.06] px-5">
+          {agentEvents.slice(0, 14).map((e) => (
+            <div key={e.id} className="flex items-start gap-3 py-3">
+              <AgentAvatar name={e.actor || "System"} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-[12.5px] font-medium text-neutral-100">{e.actor}</span>
+                  <span className="text-[12.5px] text-neutral-300">{e.title}</span>
                 </div>
-                <span className="shrink-0 text-[10.5px] text-muted-foreground">{timeAgo(e.created_at)}</span>
+                <div className="truncate text-[12px] text-neutral-500">{e.detail}</div>
               </div>
-            ))}
-            {agentEvents.length === 0 && <div className="px-4 py-8 text-center text-[12px] text-muted-foreground">No activity yet.</div>}
-          </div>
-        </CardContent>
+              <span className="shrink-0 text-[11px] text-neutral-500">{timeAgo(e.created_at)}</span>
+            </div>
+          ))}
+          {agentEvents.length === 0 && <div className="py-10 text-center text-[12.5px] text-neutral-500">No activity yet.</div>}
+        </div>
       </Card>
     </div>
   );
@@ -346,9 +321,9 @@ export default function AgentsPage() {
 
 function Row({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[11.5px] text-muted-foreground">{label}</span>
-      <span className={`truncate text-[11.5px] text-foreground/90 ${mono ? "mono" : ""}`}>{value}</span>
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <span className="text-[12px] text-neutral-500">{label}</span>
+      <span className={`truncate text-[12px] text-neutral-200 ${mono ? "mono text-[11px]" : ""}`}>{value}</span>
     </div>
   );
 }

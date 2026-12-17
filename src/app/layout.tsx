@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -17,6 +17,12 @@ export const metadata: Metadata = {
   title: "Superior — Project Intelligence Layer",
   description:
     "One project. One evolving brain. Any agent. Superior keeps every AI coding agent synchronized with a project's architecture, tasks, decisions, errors and verified fixes using Hindsight memory.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#171717",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

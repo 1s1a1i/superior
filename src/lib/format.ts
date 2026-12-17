@@ -41,12 +41,9 @@ export function initials(name: string): string {
 }
 
 export function agentColor(name: string): string {
+  // Calm, monochrome avatars — identity comes from initials, not colour.
   const n = (name || "").toLowerCase();
-  if (n.includes("claude")) return "bg-orange-500/15 text-orange-300 border-orange-400/25";
-  if (n.includes("codex")) return "bg-emerald-500/15 text-emerald-300 border-emerald-400/25";
-  if (n.includes("opencode")) return "bg-sky-500/15 text-sky-300 border-sky-400/25";
-  if (n.includes("human") || n.includes("team") || n.includes("vishruth")) return "bg-violet-500/15 text-violet-300 border-violet-400/25";
-  if (n.includes("hindsight")) return "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/25";
-  if (n.includes("github") || n.includes("sync")) return "bg-slate-500/15 text-slate-300 border-slate-400/25";
-  return "bg-zinc-500/15 text-zinc-300 border-zinc-400/25";
+  if (n.includes("human") || n.includes("team") || n.includes("vishruth")) return "bg-white/[0.12] text-neutral-100 border-white/15";
+  if (n.includes("hindsight")) return "bg-white/[0.04] text-neutral-300 border-white/10";
+  return "bg-white/[0.08] text-neutral-200 border-white/10";
 }

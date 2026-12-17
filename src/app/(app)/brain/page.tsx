@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  ArrowUpRight,
   BookOpen,
   BrainCircuit,
   Database,
-  ExternalLink,
   FileText,
   History,
   Loader2,
@@ -15,17 +15,15 @@ import {
   Search,
   Send,
   Sparkles,
-  StickyNote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Markdown } from "@/components/markdown";
-import { PageHeader, Spinner, StatusBadge } from "@/components/ui-kit";
+import { PageHeader, Spinner } from "@/components/ui-kit";
 import { timeAgo } from "@/lib/format";
 
 interface BrainPageView {
@@ -81,11 +79,14 @@ const SUGGESTED = [
   "What failed approaches should I avoid when debugging?",
 ];
 
+const TAB_CLASS =
+  "h-8 flex-none rounded-full border-0 px-3.5 text-[12.5px] font-medium text-neutral-400 shadow-none transition-colors hover:bg-transparent hover:text-neutral-200 data-active:border-0 data-active:bg-white/[0.1] data-active:text-white dark:data-active:border-0 dark:data-active:bg-white/[0.1] dark:data-active:text-white dark:data-active:shadow-none";
+
 function Tags({ tags }: { tags: string[] }) {
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex flex-wrap gap-1.5">
       {tags.map((t) => (
-        <span key={t} className="mono rounded-md border border-white/8 bg-white/[0.03] px-1.5 py-0.5 text-[10px] text-muted-foreground">
+        <span key={t} className="mono rounded-md border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5 text-[10px] text-neutral-500">
           {t}
         </span>
       ))}
@@ -143,7 +144,6 @@ export default function BrainPage() {
             ? `Hindsight is rewriting "${name || id}" from memory…`
             : `Refreshing ${j.refreshed.length} page${j.refreshed.length > 1 ? "s" : ""} from memory…`
         );
-        // Hindsight refreshes pages asynchronously; poll a few times so content appears when ready.
         [3000, 7000, 14000, 24000].forEach((ms) => setTimeout(() => loadPages(), ms));
       } else {
         toast.error(j.error || (j.failed?.[0]?.error ?? "Nothing refreshed"));
@@ -163,56 +163,52 @@ export default function BrainPage() {
       <PageHeader
         eyebrow="Powered by Hindsight"
         title="The Brain"
-        subtitle={`Every memory lives in Hindsight bank "${pagesData?.bank || "superior"}" — Pages are living documents Hindsight rewrites from consolidated observations as the project learns.`}
+        subtitle={`Every memory lives in Hindsight bank "${pagesData?.bank || "superior"}". Pages are living documents Hindsight rewrites from consolidated observations as the project learns.`}
         actions={
           <>
-            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
-              <ExternalLink className="size-3.5" /> Memory Explorer
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />}>
+              <ArrowUpRight className="size-3.5" /> Memory explorer
             </Button>
-            <Button variant="outline" size="sm" onClick={() => refreshPage()} disabled={refreshing !== "" || !online} className="h-8 border-white/10 bg-white/[0.03]">
-              <RefreshCw className={`size-3.5 ${refreshing === "all" ? "animate-spin" : ""}`} /> Refresh all pages
+            <Button size="sm" onClick={() => refreshPage()} disabled={refreshing !== "" || !online}>
+              <RefreshCw className={`size-3.5 ${refreshing === "all" ? "animate-spin" : ""}`} /> Refresh pages
             </Button>
           </>
         }
       />
 
       {!online && !loadingPages && (
-        <div className="mb-4 rounded-xl border border-rose-500/25 bg-rose-500/8 px-4 py-3 text-[12.5px] text-rose-200">
+        <div className="mb-5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[12.5px] text-neutral-300">
           Hindsight is not reachable right now ({pagesData?.error?.slice(0, 140) || "offline"}). Start the memory engine and refresh this page.
         </div>
       )}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="h-9 bg-white/[0.04] p-1">
-            <TabsTrigger value="pages" className="gap-1.5 px-3 text-[12.5px]">
+        <div className="mb-5 flex flex-col gap-3">
+          <TabsList className="no-scrollbar h-10 max-w-full justify-start overflow-x-auto rounded-full border border-white/[0.07] bg-white/[0.03] p-1">
+            <TabsTrigger value="pages" className={TAB_CLASS}>
               <BookOpen className="size-3.5" /> Living Pages
             </TabsTrigger>
-            <TabsTrigger value="ask" className="gap-1.5 px-3 text-[12.5px]">
+            <TabsTrigger value="ask" className={TAB_CLASS}>
               <Sparkles className="size-3.5" /> Ask the Brain
             </TabsTrigger>
-            <TabsTrigger value="recall" className="gap-1.5 px-3 text-[12.5px]">
+            <TabsTrigger value="recall" className={TAB_CLASS}>
               <Search className="size-3.5" /> Recall
             </TabsTrigger>
-            <TabsTrigger value="stream" className="gap-1.5 px-3 text-[12.5px]">
+            <TabsTrigger value="stream" className={TAB_CLASS}>
               <History className="size-3.5" /> Memory stream
             </TabsTrigger>
           </TabsList>
-          <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
-            <span className={`size-1.5 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`} />
-            {online ? "Hindsight connected" : "Hindsight offline"} · {status?.pages?.length ?? pagesData?.pages.length ?? 0} pages · {status?.memory_events?.stored ?? 0} writes retained
-          </div>
         </div>
 
         {/* ---------- Pages ---------- */}
         <TabsContent value="pages">
           {loadingPages ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
-              <Skeleton className="h-96" />
-              <Skeleton className="h-96" />
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
+              <Skeleton className="h-96 rounded-xl" />
+              <Skeleton className="h-96 rounded-xl" />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
               <div className="space-y-2">
                 {pagesData?.pages.map((p) => {
                   const active = selected?.id === p.id;
@@ -220,23 +216,26 @@ export default function BrainPage() {
                     <button
                       key={p.id}
                       onClick={() => setSelectedId(p.id)}
-                      className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                        active ? "border-indigo-400/40 bg-indigo-500/10" : "border-white/8 bg-card/60 hover:border-white/15 hover:bg-white/[0.035]"
+                      className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                        active
+                          ? "border-white/20 bg-white/[0.07]"
+                          : "border-white/[0.07] bg-[#2a2a2a] hover:border-white/[0.14] hover:bg-white/[0.045]"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <FileText className={`size-3.5 ${active ? "text-indigo-300" : "text-muted-foreground"}`} />
-                          <span className="text-[12.5px] font-medium text-foreground">{p.name}</span>
+                          <FileText className={`size-3.5 shrink-0 ${active ? "text-white" : "text-neutral-500"}`} />
+                          <span className="text-[13px] font-medium text-neutral-100">{p.name}</span>
                         </div>
-                        {p.is_stale ? (
-                          <Badge variant="outline" className="h-4.5 border-amber-500/25 bg-amber-500/10 px-1.5 text-[9.5px] text-amber-300">stale</Badge>
-                        ) : (
-                          <Badge variant="outline" className="h-4.5 border-emerald-500/25 bg-emerald-500/10 px-1.5 text-[9.5px] text-emerald-300">fresh</Badge>
-                        )}
+                        <span className="mt-1 inline-flex shrink-0 items-center gap-1.5 text-[10.5px] text-neutral-500">
+                          <span className={`size-1.5 rounded-full ${p.is_stale ? "bg-amber-400" : "bg-emerald-400"}`} />
+                          {p.is_stale ? "stale" : "fresh"}
+                        </span>
                       </div>
-                      <div className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">{p.source_query || "Living document synthesised from memory"}</div>
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground/80">
+                      <div className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-neutral-500">
+                        {p.source_query || "Living document synthesised from memory"}
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-neutral-600">
                         <span>{p.content ? `${p.content.length.toLocaleString()} chars` : "empty"}</span>
                         <span>refreshed {timeAgo(p.last_refreshed_at)}</span>
                       </div>
@@ -244,85 +243,81 @@ export default function BrainPage() {
                   );
                 })}
                 {pagesData?.pages.length === 0 && (
-                  <Card className="border-dashed border-white/10 bg-card/50">
-                    <CardContent className="p-4 text-[12px] leading-relaxed text-muted-foreground">
-                      No Hindsight pages yet. Create mental models for the Project Brief, Architecture, Decisions and Known Failure Patterns, then refresh them.
-                    </CardContent>
-                  </Card>
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-5 text-[12.5px] leading-relaxed text-neutral-500">
+                    No Hindsight pages yet. Create mental models for the Project Brief, Architecture, Decisions and Known Failure Patterns, then refresh them.
+                  </div>
                 )}
-                <div className="rounded-xl border border-dashed border-white/10 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                  <span className="font-medium text-foreground/80">How Pages work:</span> each page answers one question and is rebuilt by Hindsight from the bank&apos;s consolidated observations — a reconciled view of what currently holds, not a hand-edited wiki.
+                <div className="rounded-xl border border-dashed border-white/[0.08] p-3.5 text-[11.5px] leading-relaxed text-neutral-500">
+                  <span className="font-medium text-neutral-300">How Pages work:</span> each page answers one question and is rebuilt by Hindsight from the bank&apos;s consolidated observations — a reconciled view of what currently holds, not a hand-edited wiki.
                 </div>
               </div>
 
               {selected ? (
-                <Card className="card-glow min-h-[520px] border-white/8 bg-card/80">
-                  <CardContent className="p-6">
-                    <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-white/8 pb-4">
-                      <div className="min-w-0">
-                        <div className="mb-1 flex items-center gap-2">
-                          <Badge variant="outline" className="h-5 border-fuchsia-500/25 bg-fuchsia-500/10 px-1.5 text-[10px] uppercase tracking-wider text-fuchsia-300">
-                            <BrainCircuit className="mr-1 size-2.5" /> Hindsight page
-                          </Badge>
-                          {selected.is_stale && <Badge variant="outline" className="h-5 border-amber-500/25 bg-amber-500/10 px-1.5 text-[10px] text-amber-300">stale — memory changed</Badge>}
-                          <span className="text-[11px] text-muted-foreground">refreshed {timeAgo(selected.last_refreshed_at)}</span>
-                        </div>
-                        <h2 className="text-[20px] font-semibold tracking-tight text-white">{selected.name}</h2>
-                        {selected.source_query && (
-                          <p className="mt-1 text-[12px] italic text-muted-foreground">
-                            <span className="not-italic font-medium text-foreground/70">Source query:</span> {selected.source_query}
-                          </p>
+                <Card>
+                  <div className="flex flex-col gap-3 border-b border-white/[0.07] px-5 pb-4 pt-5 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-500">
+                        <BrainCircuit className="size-3.5" /> Hindsight page
+                        <span className="normal-case tracking-normal">· refreshed {timeAgo(selected.last_refreshed_at)}</span>
+                        {selected.is_stale && (
+                          <span className="inline-flex items-center gap-1.5 normal-case tracking-normal text-amber-300/90">
+                            <span className="size-1.5 rounded-full bg-amber-400" /> memory changed since refresh
+                          </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => refreshPage(selected.id, selected.name)}
-                          disabled={refreshing !== ""}
-                          className="h-8 border-white/10 bg-white/[0.03]"
-                        >
-                          <RefreshCw className={`size-3.5 ${refreshing === selected.id ? "animate-spin" : ""}`} /> Rewrite from memory
-                        </Button>
-                      </div>
+                      <h2 className="text-[20px] font-semibold tracking-tight text-white">{selected.name}</h2>
+                      {selected.source_query && (
+                        <p className="mt-1.5 max-w-2xl text-[12.5px] leading-relaxed text-neutral-500">
+                          <span className="font-medium text-neutral-400">Question:</span> {selected.source_query}
+                        </p>
+                      )}
                     </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => refreshPage(selected.id, selected.name)}
+                      disabled={refreshing !== ""}
+                      className="shrink-0 self-start"
+                    >
+                      <RefreshCw className={`size-3.5 ${refreshing === selected.id ? "animate-spin" : ""}`} /> Rewrite from memory
+                    </Button>
+                  </div>
+                  <CardContent className="pt-4">
                     {selected.content ? (
-                      <div className="scroll-thin max-h-[62vh] overflow-y-auto pr-2">
+                      <div className="scroll-thin max-h-[60vh] overflow-y-auto pr-1">
                         <Markdown>{selected.content}</Markdown>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
                         {refreshing ? (
                           <>
-                            <Loader2 className="size-6 animate-spin text-indigo-300" />
-                            <div className="text-[13px] text-foreground">Hindsight is reading the bank and rewriting this page…</div>
-                            <div className="max-w-sm text-[12px] text-muted-foreground">This usually takes 10–40 seconds. The page will appear here automatically.</div>
+                            <Loader2 className="size-5 animate-spin text-neutral-300" />
+                            <div className="text-[13px] text-neutral-200">Hindsight is reading the bank and rewriting this page…</div>
+                            <div className="max-w-sm text-[12px] text-neutral-500">This usually takes 10–40 seconds. The page will appear here automatically.</div>
                           </>
                         ) : (
                           <>
-                            <FileText className="size-6 text-muted-foreground" />
-                            <div className="text-[13px] text-foreground">This page has no content yet.</div>
-                            <div className="max-w-sm text-[12px] text-muted-foreground">
-                              Trigger a rewrite — Hindsight reflects over the memories in scope and writes the page. (Multi-tag pages must use <span className="mono">tags_match: any</span>, otherwise the scope can match zero memories.)
+                            <FileText className="size-5 text-neutral-500" />
+                            <div className="text-[13px] text-neutral-200">This page has no content yet.</div>
+                            <div className="max-w-sm text-[12px] leading-relaxed text-neutral-500">
+                              Trigger a rewrite — Hindsight reflects over the memories in scope and writes the page. Multi-tag pages must use <span className="mono">tags_match: any</span>, otherwise the scope can match zero memories.
                             </div>
-                            <Button size="sm" onClick={() => refreshPage(selected.id, selected.name)} disabled={refreshing !== ""} className="mt-1 h-8 bg-indigo-500 text-white hover:bg-indigo-400">
+                            <Button size="sm" onClick={() => refreshPage(selected.id, selected.name)} disabled={refreshing !== ""} className="mt-1">
                               <RefreshCw className="size-3.5" /> Rewrite from memory
                             </Button>
                           </>
                         )}
                       </div>
                     )}
-                    <div className="mt-5 border-t border-white/8 pt-3">
+                    <div className="mt-5 border-t border-white/[0.07] pt-3.5">
                       <Tags tags={selected.tags || []} />
                     </div>
                   </CardContent>
                 </Card>
               ) : (
-                <Card className="border-dashed border-white/10 bg-card/50">
-                  <CardContent className="flex h-full min-h-[320px] items-center justify-center p-6 text-[13px] text-muted-foreground">
-                    Select a page on the left to read what the project brain currently believes.
-                  </CardContent>
-                </Card>
+                <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-[13px] text-neutral-500">
+                  Select a page on the left to read what the project brain currently believes.
+                </div>
               )}
             </div>
           )}
@@ -372,80 +367,80 @@ function AskTab({ online, onDone }: { online: boolean; onDone: () => void }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_280px]">
-      <Card className="card-glow border-white/8 bg-card/80">
-        <CardContent className="p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300">
+    <div className="mx-auto w-full max-w-3xl">
+      <Card className="py-0">
+        <div className="p-4 sm:p-5">
+          <div className="mb-3 flex items-center gap-2.5">
+            <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.06] text-neutral-200">
               <MessageSquareText className="size-4" />
             </span>
             <div>
               <div className="text-[14px] font-semibold text-white">Ask the Brain</div>
-              <div className="text-[11.5px] text-muted-foreground">Hindsight reflect reasons across memories, observations and Pages to answer.</div>
+              <div className="text-[12px] text-neutral-500">Hindsight reflect reasons across memories, observations and Pages to answer.</div>
             </div>
           </div>
-          <div className="flex gap-2">
-            <Textarea
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
-              }}
-              placeholder="e.g. What should a new agent know before debugging E-104?"
-              className="min-h-[72px] resize-none border-white/10 bg-white/[0.03] text-[13px]"
-              disabled={loading}
-            />
-            <Button onClick={() => ask()} disabled={loading || !query.trim() || !online} className="h-auto shrink-0 bg-indigo-500 px-4 text-white hover:bg-indigo-400">
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+          <Textarea
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
+            }}
+            placeholder="e.g. What should a new agent know before debugging E-104?"
+            className="min-h-[92px] resize-none border-white/[0.08] bg-white/[0.03] text-[13.5px] leading-relaxed"
+            disabled={loading}
+          />
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="hidden text-[11.5px] text-neutral-500 sm:block">⌘ + Enter to send · takes 10–60s</span>
+            <Button onClick={() => ask()} disabled={loading || !query.trim() || !online} className="ml-auto">
+              {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-3.5" />}
               {loading ? "Thinking…" : "Ask"}
             </Button>
           </div>
-
-          {loading && (
-            <div className="mt-5 flex items-center gap-3 rounded-xl border border-indigo-400/20 bg-indigo-500/[0.06] px-4 py-3 text-[12.5px] text-indigo-200">
-              <Spinner />
-              Hindsight is recalling memories and reflecting… this can take 10–40 seconds on a subscription LLM.
-            </div>
-          )}
-          {error && (
-            <div className="mt-5 rounded-xl border border-rose-500/25 bg-rose-500/8 px-4 py-3 text-[12.5px] text-rose-200">
-              {error.includes("unreachable") ? "Hindsight is offline — start the memory engine to ask the brain." : error}
-            </div>
-          )}
-          {answer && !loading && (
-            <div className="mt-5 rounded-xl border border-white/8 bg-white/[0.025] p-4">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <Badge variant="outline" className="h-5 border-fuchsia-500/25 bg-fuchsia-500/10 px-1.5 text-[10px] uppercase tracking-wider text-fuchsia-300">
-                  <Sparkles className="mr-1 size-2.5" /> Hindsight reflect
-                </Badge>
-                <span className="text-[10.5px] text-muted-foreground">
-                  {meta?.ms ? `${(meta.ms / 1000).toFixed(1)}s · ` : ""}synthesised from bank memory
-                </span>
-              </div>
-              <Markdown>{answer}</Markdown>
-              {meta?.query && <div className="mt-3 border-t border-white/8 pt-2 text-[11px] text-muted-foreground">Question: {meta.query}</div>}
-            </div>
-          )}
-          {!answer && !loading && !error && (
-            <div className="mt-5 rounded-xl border border-dashed border-white/10 px-4 py-5 text-[12.5px] leading-relaxed text-muted-foreground">
-              Ask anything about the project&apos;s state. Hindsight pulls world facts, experiences and consolidated observations from the bank, then answers with the project&apos;s mission in mind.
-            </div>
-          )}
-        </CardContent>
+        </div>
       </Card>
-      <div className="space-y-2">
-        <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">Try asking</div>
-        {SUGGESTED.map((q) => (
-          <button
-            key={q}
-            onClick={() => ask(q)}
-            disabled={loading || !online}
-            className="flex w-full items-start gap-2 rounded-xl border border-white/8 bg-card/60 p-3 text-left text-[12px] leading-relaxed text-foreground/90 transition-colors hover:border-indigo-400/30 hover:bg-indigo-500/[0.06] disabled:opacity-50"
-          >
-            <Sparkles className="mt-0.5 size-3.5 shrink-0 text-indigo-300" />
-            {q}
-          </button>
-        ))}
+
+      {loading && (
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 text-[12.5px] text-neutral-300">
+          <Spinner />
+          Hindsight is recalling memories and reflecting… this can take 10–60 seconds on a subscription LLM.
+        </div>
+      )}
+      {error && (
+        <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[12.5px] text-rose-300">
+          {error.includes("unreachable") ? "Hindsight is offline — start the memory engine to ask the brain." : error}
+        </div>
+      )}
+      {answer && !loading && (
+        <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-neutral-500">
+            <span className="inline-flex items-center gap-1.5">
+              <Sparkles className="size-3.5" /> Hindsight reflect
+            </span>
+            <span className="normal-case tracking-normal">{meta?.ms ? `${(meta.ms / 1000).toFixed(1)}s · ` : ""}synthesised from bank memory</span>
+          </div>
+          <Markdown>{answer}</Markdown>
+        </div>
+      )}
+      {!answer && !loading && !error && (
+        <div className="mt-3 rounded-xl border border-dashed border-white/[0.08] px-4 py-5 text-[12.5px] leading-relaxed text-neutral-500">
+          Ask anything about the project&apos;s state. Hindsight pulls world facts, experiences and consolidated observations from the bank, then answers with the project&apos;s mission in mind.
+        </div>
+      )}
+
+      <div className="mt-5">
+        <div className="mb-2 px-1 text-[12px] font-medium text-neutral-500">Try asking</div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {SUGGESTED.map((q) => (
+            <button
+              key={q}
+              onClick={() => ask(q)}
+              disabled={loading || !online}
+              className="rounded-xl border border-white/[0.07] bg-[#2a2a2a] px-4 py-3 text-left text-[12.5px] leading-relaxed text-neutral-300 transition-colors hover:border-white/[0.14] hover:bg-white/[0.045] hover:text-neutral-100 disabled:opacity-50"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -478,67 +473,66 @@ function RecallTab({ online }: { online: boolean }) {
     }
   }
 
-  const TYPE_STYLES: Record<string, string> = {
-    world: "border-sky-500/25 bg-sky-500/10 text-sky-300",
-    experience: "border-violet-500/25 bg-violet-500/10 text-violet-300",
-    observation: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  };
-
   return (
-    <div>
-      <div className="mb-4 flex gap-2">
+    <div className="mx-auto w-full max-w-3xl">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && recall()}
-            placeholder="Search the raw memory bank — semantic + keyword + graph + temporal recall"
-            className="h-10 border-white/10 bg-white/[0.03] pl-9 text-[13px]"
+            placeholder="Search the raw memory bank…"
+            className="h-11 rounded-full border-white/[0.08] bg-white/[0.03] pl-10 text-[13.5px]"
           />
         </div>
-        <Button onClick={() => recall()} disabled={loading || !query.trim() || !online} className="h-10 bg-indigo-500 px-4 text-white hover:bg-indigo-400">
+        <Button onClick={() => recall()} disabled={loading || !query.trim() || !online} className="h-11 px-5">
           {loading ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />} Recall
         </Button>
       </div>
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {["verified fix", "why did we choose Hindsight", "SQLITE_BUSY dead ends", "What is the architecture?"].map((q) => (
-          <button key={q} onClick={() => recall(q)} disabled={loading || !online} className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11.5px] text-muted-foreground transition-colors hover:border-indigo-400/30 hover:text-foreground disabled:opacity-50">
+          <button
+            key={q}
+            onClick={() => recall(q)}
+            disabled={loading || !online}
+            className="rounded-full border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-[12px] text-neutral-400 transition-colors hover:border-white/[0.16] hover:text-neutral-100 disabled:opacity-50"
+          >
             {q}
           </button>
         ))}
       </div>
 
-      {error && <div className="rounded-xl border border-rose-500/25 bg-rose-500/8 px-4 py-3 text-[12.5px] text-rose-200">{error.includes("unreachable") ? "Hindsight is offline." : error}</div>}
+      {error && <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-[12.5px] text-rose-300">{error.includes("unreachable") ? "Hindsight is offline." : error}</div>}
       {loading && (
-        <div className="flex items-center gap-2 py-10 text-[13px] text-muted-foreground">
+        <div className="flex items-center gap-2 py-12 text-[13px] text-neutral-400">
           <Spinner /> Running four retrieval strategies in parallel (semantic · BM25 · graph · temporal)…
         </div>
       )}
       {items && !loading && (
-        <div>
-          <div className="mb-2 text-[12px] text-muted-foreground">
-            {items.length} memories recalled for <span className="text-foreground">“{searched}”</span>
+        <div className="mt-5">
+          <div className="mb-2.5 text-[12.5px] text-neutral-500">
+            {items.length} memories recalled for <span className="text-neutral-200">“{searched}”</span>
           </div>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {items.map((m) => (
-              <Card key={m.id} className="border-white/8 bg-card/70 py-0">
+              <Card key={m.id} className="py-0">
                 <CardContent className="p-4">
-                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className={`h-5 px-1.5 text-[10px] capitalize ${TYPE_STYLES[m.type] || TYPE_STYLES.world}`}>{m.type}</Badge>
-                    {m.context && <span className="text-[11px] text-muted-foreground">{m.context}</span>}
-                    <span className="ml-auto text-[10.5px] text-muted-foreground">{timeAgo(m.mentioned_at)}</span>
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11.5px] text-neutral-500">
+                    <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10.5px] font-medium capitalize text-neutral-300">{m.type}</span>
+                    {m.context && <span>{m.context}</span>}
+                    <span className="ml-auto">{timeAgo(m.mentioned_at)}</span>
                   </div>
-                  <div className="text-[13px] leading-relaxed text-foreground/95">{m.text}</div>
+                  <div className="text-[13px] leading-relaxed text-neutral-200">{m.text}</div>
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                     <Tags tags={m.tags || []} />
-                    {m.document_id && <span className="mono text-[10px] text-muted-foreground/70">doc: {m.document_id}</span>}
+                    {m.document_id && <span className="mono text-[10px] text-neutral-600">doc: {m.document_id}</span>}
                   </div>
                 </CardContent>
               </Card>
             ))}
             {items.length === 0 && (
-              <div className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-[12.5px] text-muted-foreground">
+              <div className="rounded-xl border border-dashed border-white/[0.1] px-4 py-10 text-center text-[12.5px] text-neutral-500">
                 No memories matched. Try seeding the bank or asking a broader question.
               </div>
             )}
@@ -546,7 +540,7 @@ function RecallTab({ online }: { online: boolean }) {
         </div>
       )}
       {!items && !loading && !error && (
-        <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center text-[12.5px] leading-relaxed text-muted-foreground">
+        <div className="mt-6 rounded-xl border border-dashed border-white/[0.08] px-4 py-10 text-center text-[12.5px] leading-relaxed text-neutral-500">
           Recall searches individual memories — facts, experiences and observations — rather than whole Pages.
           <br /> Use it when you need the exact evidence behind what the brain believes.
         </div>
@@ -597,60 +591,56 @@ function StreamTab({ status }: { status: BrainStatus | null }) {
     }
   }
 
-  const KIND_COLORS: Record<string, string> = {
-    architecture: "text-sky-300",
-    decision: "text-violet-300",
-    error: "text-rose-300",
-    fix: "text-emerald-300",
-    attempt: "text-amber-300",
-    feature: "text-teal-300",
-    task: "text-sky-300",
-    github: "text-zinc-300",
-    page: "text-fuchsia-300",
-  };
-
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
-      <Card className="border-white/8 bg-card/80">
-        <CardContent className="p-0">
-          <div className="flex items-center justify-between border-b border-white/8 px-4 py-3">
-            <div className="text-[13px] font-semibold text-white">Memory writes mirrored into Hindsight</div>
-            <span className="text-[11px] text-muted-foreground">{status?.memory_events?.stored ?? 0} stored of {status?.memory_events?.total ?? 0}</span>
-          </div>
-          <div className="scroll-thin max-h-[58vh] overflow-y-auto">
-            {(events || []).map((m) => (
-              <div key={m.id} className="flex items-start gap-3 border-b border-white/[0.05] px-4 py-2.5 last:border-0">
-                <span className={`mono mt-0.5 w-20 shrink-0 text-[10.5px] ${KIND_COLORS[m.kind] || "text-muted-foreground"}`}>{m.kind}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12.5px] text-foreground/95">{m.summary}</div>
-                  <div className="mt-0.5 text-[10.5px] text-muted-foreground">{m.ref_id} · {timeAgo(m.created_at)}</div>
-                </div>
-                <StatusBadge status={m.status === "stored" ? "stored" : m.status === "failed" ? "failed" : "queued"} />
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <Card className="py-0">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
+          <div className="text-[13.5px] font-semibold text-white">Memory writes mirrored into Hindsight</div>
+          <span className="text-[11.5px] text-neutral-500">
+            {status?.memory_events?.stored ?? 0} stored of {status?.memory_events?.total ?? 0}
+          </span>
+        </div>
+        <div className="scroll-thin max-h-[58vh] overflow-y-auto px-5">
+          {(events || []).map((m) => (
+            <div key={m.id} className="flex items-center gap-3 border-b border-white/[0.06] py-3 last:border-0">
+              <span className="mono w-20 shrink-0 text-[10.5px] text-neutral-500">{m.kind}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12.5px] text-neutral-200">{m.summary}</div>
+                <div className="mt-0.5 text-[11px] text-neutral-500">{m.ref_id} · {timeAgo(m.created_at)}</div>
               </div>
-            ))}
-            {events && events.length === 0 && <div className="p-8 text-center text-[12.5px] text-muted-foreground">No memory writes yet.</div>}
-            {!events && <div className="p-8 text-center text-[12.5px] text-muted-foreground">Loading…</div>}
-          </div>
-        </CardContent>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] capitalize text-neutral-400">
+                <span className={`size-1.5 rounded-full ${m.status === "stored" ? "bg-emerald-400" : m.status === "failed" ? "bg-rose-400" : "bg-amber-400"}`} />
+                {m.status}
+              </span>
+            </div>
+          ))}
+          {events && events.length === 0 && <div className="py-10 text-center text-[12.5px] text-neutral-500">No memory writes yet.</div>}
+          {!events && <div className="py-10 text-center text-[12.5px] text-neutral-500">Loading…</div>}
+        </div>
       </Card>
 
-      <div className="space-y-4">
-        <Card className="border-white/8 bg-card/80">
+      <div className="space-y-3">
+        <Card className="py-0">
           <CardContent className="p-4">
-            <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-white">
-              <StickyNote className="size-4 text-indigo-300" /> Add a memory
-            </div>
-            <p className="mb-3 text-[11.5px] leading-relaxed text-muted-foreground">Retain a fact, convention or lesson straight into the bank. Tagged <span className="mono">type:memory</span> and scoped to this project.</p>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Retry allowlist for payments must exclude 429 from the idempotency cache." className="min-h-[90px] border-white/10 bg-white/[0.03] text-[12.5px]" />
-            <Button onClick={remember} disabled={saving || !note.trim()} size="sm" className="mt-3 h-8 w-full bg-indigo-500 text-white hover:bg-indigo-400">
+            <div className="mb-1.5 text-[13.5px] font-semibold text-white">Add a memory</div>
+            <p className="mb-3 text-[12px] leading-relaxed text-neutral-500">
+              Retain a fact, convention or lesson straight into the bank, scoped to this project.
+            </p>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Retry allowlist for payments must exclude 429 from the idempotency cache."
+              className="min-h-[92px] border-white/[0.08] bg-white/[0.03] text-[12.5px]"
+            />
+            <Button onClick={remember} disabled={saving || !note.trim()} size="sm" className="mt-3 w-full">
               {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Database className="size-3.5" />} {saving ? "Retaining…" : "Retain in Hindsight"}
             </Button>
           </CardContent>
         </Card>
-        <Card className="border-white/8 bg-card/80">
+        <Card className="py-0">
           <CardContent className="p-4">
-            <div className="mb-2 text-[13px] font-semibold text-white">Bank stats</div>
-            <pre className="scroll-thin max-h-56 overflow-auto rounded-lg bg-black/30 p-3 text-[10.5px] leading-relaxed text-muted-foreground">
+            <div className="mb-2 text-[13.5px] font-semibold text-white">Bank stats</div>
+            <pre className="scroll-thin max-h-56 overflow-auto rounded-lg bg-black/25 p-3 text-[10.5px] leading-relaxed text-neutral-500">
               {JSON.stringify(status?.stats || { note: "Hindsight offline or stats unavailable" }, null, 2)}
             </pre>
           </CardContent>

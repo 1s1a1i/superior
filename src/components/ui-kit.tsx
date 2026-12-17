@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 import { agentColor, initials } from "@/lib/format";
 
 export function PageHeader({
@@ -11,83 +10,90 @@ export function PageHeader({
   subtitle,
   actions,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-300/80">{eyebrow}</div>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-white">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{subtitle}</p>}
+    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 flex-1">
+        {eyebrow && (
+          <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-neutral-500">{eyebrow}</div>
+        )}
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[28px]">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-neutral-400">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-const STATUS_STYLES: Record<string, string> = {
+const STATUS_DOTS: Record<string, string> = {
   // tasks
-  backlog: "border-zinc-500/25 bg-zinc-500/10 text-zinc-300",
-  todo: "border-sky-500/25 bg-sky-500/10 text-sky-300",
-  in_progress: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  review: "border-violet-500/25 bg-violet-500/10 text-violet-300",
-  done: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
+  backlog: "bg-neutral-500",
+  todo: "bg-sky-400",
+  in_progress: "bg-amber-400",
+  review: "bg-violet-400",
+  done: "bg-emerald-400",
   // features
-  planned: "border-zinc-500/25 bg-zinc-500/10 text-zinc-300",
-  beta: "border-sky-500/25 bg-sky-500/10 text-sky-300",
-  shipped: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
+  planned: "bg-neutral-500",
+  beta: "bg-sky-400",
+  shipped: "bg-emerald-400",
   // errors
-  open: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-  investigating: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  resolved: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
+  open: "bg-rose-400",
+  investigating: "bg-amber-400",
+  resolved: "bg-emerald-400",
   // decisions
-  accepted: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  proposed: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  superseded: "border-zinc-500/25 bg-zinc-500/10 text-zinc-400",
+  accepted: "bg-emerald-400",
+  proposed: "bg-amber-400",
+  superseded: "bg-neutral-500",
   // github
-  closed: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-  merged: "border-violet-500/25 bg-violet-500/10 text-violet-300",
+  closed: "bg-rose-400",
+  merged: "bg-violet-400",
   // attempts / memory
-  failed: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-  partial: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  worked: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  stored: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  queued: "border-amber-500/25 bg-amber-500/10 text-amber-300",
+  failed: "bg-rose-400",
+  partial: "bg-amber-400",
+  worked: "bg-emerald-400",
+  stored: "bg-emerald-400",
+  queued: "bg-amber-400",
   // severity
-  low: "border-zinc-500/25 bg-zinc-500/10 text-zinc-300",
-  medium: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  high: "border-orange-500/25 bg-orange-500/10 text-orange-300",
-  critical: "border-rose-500/25 bg-rose-500/10 text-rose-300",
+  low: "bg-neutral-500",
+  medium: "bg-amber-400",
+  high: "bg-orange-400",
+  critical: "bg-rose-400",
 };
 
 export function StatusBadge({ status, label, className = "" }: { status: string; label?: string; className?: string }) {
-  const cls = STATUS_STYLES[status] || "border-zinc-500/25 bg-zinc-500/10 text-zinc-300";
+  const dot = STATUS_DOTS[status] || "bg-neutral-500";
   return (
-    <Badge variant="outline" className={`${cls} h-5 rounded-md px-2 text-[10.5px] font-medium capitalize ${className}`}>
+    <span
+      className={`inline-flex h-6 w-fit shrink-0 items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 text-[11px] font-medium capitalize text-neutral-300 ${className}`}
+    >
+      <span className={`size-1.5 shrink-0 rounded-full ${dot}`} />
       {label || status.replace(/_/g, " ")}
-    </Badge>
+    </span>
   );
 }
 
 export function PriorityBadge({ priority }: { priority: string }) {
-  const map: Record<string, string> = {
-    P0: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-    P1: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-    P2: "border-zinc-500/25 bg-zinc-500/10 text-zinc-400",
-  };
+  const tone = priority === "P0" ? "text-neutral-100" : priority === "P1" ? "text-neutral-400" : "text-neutral-500";
   return (
-    <span className={`mono inline-flex h-5 items-center rounded-md border px-1.5 text-[10px] font-semibold ${map[priority] || map.P2}`}>{priority}</span>
+    <span className={`mono inline-flex h-5 items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 text-[10px] font-medium ${tone}`}>
+      {priority}
+    </span>
   );
 }
 
 export function AgentAvatar({ name, size = "sm" }: { name: string; size?: "sm" | "md" }) {
+  // Monochrome avatars keep the palette calm; tone comes from the name so agents stay distinguishable.
   const cls = agentColor(name);
-  const s = size === "md" ? "size-8 text-[12px]" : "size-5 text-[9.5px]";
+  const s = size === "md" ? "size-8 text-[11.5px]" : "size-5 text-[9.5px]";
   return (
-    <span className={`inline-flex ${s} shrink-0 items-center justify-center rounded-full border font-semibold ${cls}`} title={name}>
+    <span
+      className={`inline-flex ${s} shrink-0 items-center justify-center rounded-full border font-semibold ${cls}`}
+      title={name}
+    >
       {initials(name)}
     </span>
   );
@@ -95,25 +101,19 @@ export function AgentAvatar({ name, size = "sm" }: { name: string; size?: "sm" |
 
 export function AgentPill({ name }: { name: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] text-foreground/90">
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] text-neutral-300">
       <AgentAvatar name={name} />
       <span className="max-w-[130px] truncate">{name}</span>
     </span>
   );
 }
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-[13px] font-semibold tracking-tight text-foreground">{children}</h2>
-      {action}
-    </div>
-  );
-}
-
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground">
+    <Link
+      href={href}
+      className="mb-4 inline-flex items-center gap-1.5 text-[12.5px] text-neutral-400 transition-colors hover:text-white"
+    >
       ← {children}
     </Link>
   );

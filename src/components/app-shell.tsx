@@ -4,17 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  ArrowUpRight,
   BrainCircuit,
   Bug,
-  ExternalLink,
-  GitPullRequest,
   GitBranch,
   LayoutDashboard,
   ListTodo,
+  Menu,
   Plug,
   Scale,
-  Sparkles,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 const NAV = [
   {
@@ -33,7 +34,7 @@ const NAV = [
     section: "Execution",
     items: [
       { href: "/work", label: "Work", icon: ListTodo },
-      { href: "/github", label: "GitHub Pulse", icon: GitPullRequest },
+      { href: "/github", label: "GitHub Pulse", icon: GitBranch },
     ],
   },
   {
@@ -53,9 +54,121 @@ function num(v: unknown): number {
   return typeof v === "number" ? v : 0;
 }
 
+function Logo() {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-[#171717]">
+      <BrainCircuit className="size-[18px]" strokeWidth={2.2} />
+    </span>
+  );
+}
+
+function SidebarBody({
+  pathname,
+  status,
+  onNavigate,
+}: {
+  pathname: string;
+  status: StatusPayload | null;
+  onNavigate?: () => void;
+}) {
+  const online = status?.hindsight?.ok ?? false;
+  const memoryCount = status ? Math.max(num(status.stats?.total_nodes), status.memory_events?.stored || 0) : 0;
+  const pageCount = status?.pages?.length || 0;
+
+  return (
+    <>
+      {/* Brand */}
+      <div className="flex items-center gap-3 px-5 pb-4 pt-5">
+        <Logo />
+        <div className="leading-tight">
+          <div className="text-[15px] font-semibold tracking-tight text-white">Superior</div>
+          <div className="text-[11px] text-neutral-500">Project intelligence</div>
+        </div>
+      </div>
+
+      {/* Project */}
+      <div className="mx-4 mb-3 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-[13px] font-medium text-neutral-100">Superior</span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.07] px-1.5 py-0.5 text-[10px] text-neutral-400">
+            <GitBranch className="size-2.5" /> main
+          </span>
+        </div>
+        <div className="mt-1 truncate text-[11.5px] text-neutral-500">VishruthSai123/superior-brain</div>
+      </div>
+
+      {/* Navigation */}
+      <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
+        {NAV.map((group) => (
+          <div key={group.section}>
+            <div className="px-2.5 pb-1.5 pt-4 text-[11px] font-medium text-neutral-500">{group.section}</div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active =
+                  item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onNavigate}
+                    className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
+                      active
+                        ? "bg-white/[0.08] font-medium text-white"
+                        : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-100"
+                    }`}
+                  >
+                    <Icon className={`size-4 shrink-0 ${active ? "text-white" : "text-neutral-500"}`} />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Memory status */}
+      <div className="mt-auto px-3 pb-3">
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[12px] font-medium text-neutral-200">
+              <span className={`size-1.5 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`} />
+              Hindsight
+            </span>
+            <span className="text-[11px] text-neutral-500">{online ? "Connected" : "Offline"}</span>
+          </div>
+          <div className="mt-1.5 text-[11.5px] leading-relaxed text-neutral-500">
+            {online
+              ? `${memoryCount > 0 ? `${memoryCount} memories` : "bank " + (status?.hindsight.bank || "superior")} · ${pageCount} pages`
+              : "Memory engine is not reachable on :8888."}
+          </div>
+          <a
+            href="http://localhost:9999"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-neutral-300 transition-colors hover:text-white"
+          >
+            Memory explorer <ArrowUpRight className="size-3" />
+          </a>
+        </div>
+      </div>
+
+      <div className="border-t border-sidebar-border px-5 py-3 text-[11px] leading-relaxed text-neutral-600">
+        One project. One evolving brain. <span className="text-neutral-400">Any agent.</span>
+      </div>
+    </>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [status, setStatus] = useState<StatusPayload | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     let alive = true;
@@ -76,107 +189,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const online = status?.hindsight?.ok ?? false;
-  const memoryCount = status ? Math.max(num(status.stats?.total_nodes), status.memory_events?.stored || 0) : 0;
-  const pageCount = status?.pages?.length || 0;
 
   return (
-    <div className="flex min-h-screen w-full">
-      {/* Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-sidebar-border bg-sidebar/95 backdrop-blur">
-        <div className="flex items-center gap-3 px-5 pb-4 pt-5">
-          <div className="relative flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 shadow-lg shadow-indigo-500/25">
-            <BrainCircuit className="size-5 text-white" strokeWidth={2.2} />
-          </div>
-          <div className="leading-tight">
-            <div className="text-[17px] font-semibold tracking-tight text-white">Superior</div>
-            <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Project intelligence</div>
-          </div>
-        </div>
-
-        {/* Project chip */}
-        <div className="mx-4 mb-3 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex size-5 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-300">
-                <Sparkles className="size-3" />
-              </span>
-              <span className="text-[13px] font-medium text-foreground">Superior</span>
-            </div>
-            <span className="flex items-center gap-1 rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-              <GitBranch className="size-2.5" /> main
-            </span>
-          </div>
-          <div className="mt-1 truncate pl-7 text-[11px] text-muted-foreground">VishruthSai123/superior-brain</div>
-        </div>
-
-        <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-3">
-          {NAV.map((group) => (
-            <div key={group.section} className="mb-4">
-              <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">{group.section}</div>
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
-                        active
-                          ? "bg-primary/15 font-medium text-white"
-                          : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground"
-                      }`}
-                    >
-                      {active && <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />}
-                      <Icon className={`size-4 ${active ? "text-indigo-300" : "text-muted-foreground/80 group-hover:text-foreground"}`} />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        {/* Hindsight status card */}
-        <div className="mx-3 mb-3 rounded-xl border border-white/8 bg-white/[0.03] p-3">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2 text-[12px] font-medium">
-              <span className={`relative flex size-2 ${online ? "" : "opacity-80"}`}>
-                {online && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
-                <span className={`relative inline-flex size-2 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`} />
-              </span>
-              Hindsight memory
-            </span>
-            <span className={`text-[10px] font-medium ${online ? "text-emerald-300" : "text-rose-300"}`}>{online ? "ONLINE" : "OFFLINE"}</span>
-          </div>
-          <div className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-            {online ? (
-              <>
-                bank <span className="mono text-[10.5px] text-foreground/80">{status?.hindsight.bank || "superior"}</span> · {memoryCount > 0 ? `${memoryCount} memories` : "connected"} · {pageCount} pages
-              </>
-            ) : (
-              <span>Start the local API on :8888 to enable recall, reflect and pages.</span>
-            )}
-          </div>
-          <a
-            href="http://localhost:9999"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-indigo-300 transition-colors hover:text-indigo-200"
-          >
-            Open Hindsight Control Plane <ExternalLink className="size-3" />
-          </a>
-        </div>
-
-        <div className="border-t border-sidebar-border px-5 py-3 text-[10px] leading-relaxed text-muted-foreground/70">
-          One project. One evolving brain. <span className="text-muted-foreground">Any agent.</span>
-        </div>
+    <div className="min-h-screen bg-background">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+        <SidebarBody pathname={pathname} status={status} />
       </aside>
 
+      {/* Mobile drawer */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          className="w-[280px] max-w-[85vw] gap-0 border-sidebar-border bg-sidebar p-0 sm:max-w-[280px]"
+        >
+          <SheetTitle className="sr-only">Superior navigation</SheetTitle>
+          <div className="flex h-full flex-col">
+            <SidebarBody pathname={pathname} status={status} onNavigate={() => setMobileOpen(false)} />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-white/[0.07] bg-background/90 px-3 backdrop-blur lg:hidden">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open navigation"
+          className="-ml-1 text-neutral-300"
+        >
+          <Menu className="size-5" />
+        </Button>
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="flex size-7 items-center justify-center rounded-lg bg-white text-[#171717]">
+            <BrainCircuit className="size-4" strokeWidth={2.2} />
+          </span>
+          <span className="text-[14px] font-semibold tracking-tight text-white">Superior</span>
+        </Link>
+        <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-neutral-400">
+          <span className={`size-1.5 rounded-full ${online ? "bg-emerald-400" : "bg-rose-400"}`} />
+          {online ? "Online" : "Offline"}
+        </span>
+      </header>
+
       {/* Main */}
-      <main className="bg-aurora ml-[248px] flex min-h-screen min-w-0 flex-1 flex-col">
-        <div className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-6 lg:px-8">{children}</div>
+      <main className="min-h-screen lg:ml-[260px]">
+        <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</div>
       </main>
     </div>
   );
