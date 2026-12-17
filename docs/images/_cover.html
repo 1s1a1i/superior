@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; }
+  #stage { position: relative; width: 1000px; height: 420px; overflow: hidden;
+    background:
+      radial-gradient(600px 320px at 80% 10%, rgba(34,211,238,.20), transparent 62%),
+      radial-gradient(520px 320px at 4% 105%, rgba(245,158,11,.13), transparent 62%),
+      linear-gradient(135deg, #090c12 0%, #0e131c 55%, #0a1018 100%);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #e6edf6; }
+  #stage::before { content: ''; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+    background-size: 34px 34px;
+    -webkit-mask-image: radial-gradient(ellipse at 26% 40%, #000 25%, transparent 76%);
+    mask-image: radial-gradient(ellipse at 26% 40%, #000 25%, transparent 76%); }
+  .left { position: absolute; left: 46px; top: 40px; width: 520px; z-index: 2; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .15em; color: #67e8f9; border: 1px solid rgba(103,232,249,.35); background: rgba(34,211,238,.08); padding: 6px 12px; border-radius: 999px; }
+  .pill i { width: 6px; height: 6px; border-radius: 50%; background: #22d3ee; display: block; box-shadow: 0 0 10px #22d3ee; }
+  h1 { margin-top: 19px; font-size: 42px; line-height: 1.07; letter-spacing: -.03em; font-weight: 800; color: #f7fafc; }
+  h1 span { color: #22d3ee; }
+  .sub { margin-top: 15px; font-size: 16.5px; color: #9fb0c4; font-weight: 500; }
+  .chips { margin-top: 19px; display: flex; gap: 8px; }
+  .chip { font-size: 11.5px; font-weight: 600; color: #cbd5e1; border: 1px solid rgba(148,163,184,.3); background: rgba(148,163,184,.08); border-radius: 8px; padding: 6px 11px; display: flex; align-items: center; gap: 6px; }
+  .chip b { width: 6px; height: 6px; border-radius: 50%; background: #34d399; display: block; box-shadow: 0 0 8px rgba(52,211,153,.8); }
+  .right { position: absolute; right: -52px; top: 44px; width: 470px; z-index: 2; transform: rotate(2.2deg); }
+  .frame { border: 1px solid rgba(148,163,184,.32); border-radius: 14px; overflow: hidden; box-shadow: 0 26px 60px rgba(0,0,0,.65), 0 0 0 1px rgba(34,211,238,.12); background: #0c1118; }
+  .bar { height: 27px; display: flex; align-items: center; gap: 6px; padding: 0 11px; background: #111823; border-bottom: 1px solid rgba(148,163,184,.18); }
+  .bar i { width: 8px; height: 8px; border-radius: 50%; display: block; background: #334155; }
+  .bar i:nth-child(1) { background: #f87171; } .bar i:nth-child(2) { background: #fbbf24; } .bar i:nth-child(3) { background: #34d399; }
+  .bar span { margin-left: 8px; font-size: 9.5px; color: #7c8da3; }
+  .shot { height: 264px; background-image: url('03b-e104-dead-ends.png'); background-repeat: no-repeat; background-size: 161% auto; background-position: 93% 22%; background-color: #0b0f15; }
+  .badge { position: absolute; left: -34px; bottom: -22px; background: #0f1722; border: 1px solid rgba(52,211,153,.42); border-radius: 10px; padding: 9px 13px; font-size: 11.5px; color: #d1fae5; box-shadow: 0 14px 34px rgba(0,0,0,.55); display: flex; align-items: center; gap: 8px; }
+  .badge b { color: #34d399; font-size: 13px; }
+</style></head>
+<body>
+<div id="stage">
+  <div class="left">
+    <div class="pill"><i></i>SUPERIOR · MCP + HINDSIGHT</div>
+    <h1>The bug my AI agent <span>only needed to fix once</span></h1>
+    <div class="sub">One project. One brain. Any agent.</div>
+    <div class="chips">
+      <div class="chip"><b></b>Claude Code</div>
+      <div class="chip"><b></b>Codex CLI</div>
+      <div class="chip"><b></b>OpenCode</div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="frame">
+      <div class="bar"><i></i><i></i><i></i><span>superior-lake.vercel.app — Error Intelligence · E-104</span></div>
+      <div class="shot"></div>
+    </div>
+    <div class="badge"><b>✓</b> Dead ends first. Verified fix second.</div>
+  </div>
+</div>
+</body></html>

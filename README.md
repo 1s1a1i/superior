@@ -7,6 +7,8 @@ Built for **HackwithHyderabad 4.0 — "AI Agents That Learn Using Hindsight"**.
 > **Live app:** <https://superior-lake.vercel.app> · **Public demo project:** <https://superior-lake.vercel.app/p/proj_superior> · **Repo:** <https://github.com/1s1a1i/superior> · **Stack:** Vercel (app) + Turso (libSQL) + Hindsight Cloud (memory) + Supabase Auth — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 >
 > **Multi-workspace product (v2):** sign in with Supabase Auth → get a personal workspace → create a project from a GitHub repo → each project gets **its own isolated Hindsight bank, its own six living Pages, its own structured data and its own agent tokens** → connect your agent first through a **hosted Streamable-HTTP MCP endpoint** (`https://<app>/api/mcp`) with one command. The original seeded project stays available as a public **Live demo** at `/p/proj_superior`.
+>
+> **Guides:** [Product walkthrough & documentation guide](docs/WALKTHROUGH.md) · [Demo video script](docs/VIDEO-SCRIPT.md) · [Deployment guide](docs/DEPLOYMENT.md)
 
 > **The problem:** every AI coding agent starts from zero. Context is trapped in per-tool sessions, stale docs and raw logs. The same bug gets debugged twice, settled decisions get re-litigated, and switching agents means explaining the project again.
 >
