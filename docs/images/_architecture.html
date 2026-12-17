@@ -70,49 +70,50 @@
 
   <!-- Gateway -->
   <g filter="url(#shadow)">
-    <rect x="330" y="142" width="318" height="172" rx="14" fill="#111823" stroke="#2b3645"/>
+    <rect x="330" y="142" width="318" height="186" rx="14" fill="#111823" stroke="#2b3645"/>
   </g>
   <rect x="330" y="142" width="318" height="4" rx="2" fill="#22d3ee" opacity="0.75"/>
   <text x="350" y="176" font-size="17" font-weight="800" fill="#f7fafc">Superior MCP Gateway</text>
   <text x="350" y="196" font-size="12" fill="#8b9cb0">One hosted MCP endpoint · 13 tools</text>
   <line x1="350" y1="210" x2="628" y2="210" stroke="#223041"/>
-  <text x="350" y="230" font-size="11.5" fill="#cbd5e1">get_project_context · recall_memory · ask_brain · remember</text>
-  <text x="350" y="248" font-size="11.5" fill="#cbd5e1">search_errors · report_error · add_debug_attempt · verify_fix</text>
-  <text x="350" y="266" font-size="11.5" fill="#cbd5e1">create_task · update_task · add_feature · add_decision</text>
-  <text x="350" y="284" font-size="11.5" fill="#cbd5e1">log_progress</text>
-  <text x="350" y="303" font-size="10.5" fill="#7c8da3">Per-project agent tokens (Bearer sup_agt_…)</text>
+  <g font-size="11.3" fill="#cbd5e1">
+    <text x="350" y="230">get_project_context · recall_memory · ask_brain</text>
+    <text x="350" y="246">remember · search_errors · report_error</text>
+    <text x="350" y="262">add_debug_attempt · verify_fix</text>
+    <text x="350" y="278">create_task · update_task · add_feature</text>
+    <text x="350" y="294">add_decision · log_progress</text>
+  </g>
+  <text x="350" y="315" font-size="10.5" fill="#7c8da3">Per-project agent tokens (Bearer sup_agt_…)</text>
 
   <!-- arrow gateway -> core -->
-  <path d="M 489 314 L 489 368" fill="none" stroke="#5b7089" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <rect x="500" y="329" width="52" height="20" rx="6" fill="#0d131c" stroke="#2b3645"/>
-  <text x="526" y="343" text-anchor="middle" font-size="11" font-weight="700" fill="#9fb0c4">REST</text>
+  <path d="M 489 328 L 489 368" fill="none" stroke="#5b7089" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <rect x="500" y="339" width="52" height="20" rx="6" fill="#0d131c" stroke="#2b3645"/>
+  <text x="526" y="353" text-anchor="middle" font-size="11" font-weight="700" fill="#9fb0c4">REST</text>
 
   <!-- Core -->
   <g filter="url(#shadow)">
-    <rect x="330" y="374" width="318" height="174" rx="14" fill="#111823" stroke="#2b3645"/>
+    <rect x="330" y="374" width="318" height="178" rx="14" fill="#111823" stroke="#2b3645"/>
   </g>
   <rect x="330" y="374" width="318" height="4" rx="2" fill="#fbbf24" opacity="0.8"/>
   <text x="350" y="408" font-size="17" font-weight="800" fill="#f7fafc">Superior Core</text>
   <text x="350" y="428" font-size="12" fill="#8b9cb0">Next.js 16 dashboard + REST API · system of record</text>
-  <rect x="350" y="444" width="278" height="82" rx="10" fill="#0d131c" stroke="#223041"/>
+  <rect x="350" y="444" width="278" height="88" rx="10" fill="#0d131c" stroke="#223041"/>
   <text x="364" y="467" font-size="12.5" font-weight="700" fill="#fcd34d">SQLite / Turso (libSQL) — typed state</text>
   <text x="364" y="487" font-size="11.5" fill="#cbd5e1">tasks · features · decisions · error case files</text>
   <text x="364" y="504" font-size="11.5" fill="#cbd5e1">attempts (dead ends) · verified fixes · GitHub items</text>
-  <text x="364" y="519" font-size="10.5" fill="#7c8da3">Deterministic, always authoritative</text>
+  <text x="364" y="522" font-size="10.5" fill="#7c8da3">Deterministic, always authoritative</text>
 
   <!-- Core <-> Hindsight arrows -->
-  <path d="M 652 438 L 726 438" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)"/>
-  <path d="M 726 480 L 652 480" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)"/>
-  <text x="690" y="424" text-anchor="middle" font-size="10.5" font-weight="700" fill="#67e8f9">retain / recall</text>
-  <text x="690" y="421" text-anchor="middle" font-size="10.5" fill="#67e8f9" opacity="0"></text>
-  <text x="690" y="499" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fcd34d">reflect · Pages</text>
-  <text x="688" y="532" text-anchor="middle" font-size="10" fill="#8b9cb0">sync retain (async:false)</text>
-  <text x="688" y="546" text-anchor="middle" font-size="10" fill="#8b9cb0">on read-after-write paths;</text>
-  <text x="688" y="560" text-anchor="middle" font-size="10" fill="#8b9cb0">async mirrors elsewhere</text>
+  <path d="M 652 444 L 726 444" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)"/>
+  <path d="M 726 488 L 652 488" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text x="690" y="430" text-anchor="middle" font-size="10" font-weight="700" fill="#67e8f9">retain /</text>
+  <text x="690" y="441" text-anchor="middle" font-size="10" font-weight="700" fill="#67e8f9" opacity="0"></text>
+  <text x="690" y="461" text-anchor="middle" font-size="10" font-weight="700" fill="#67e8f9">recall</text>
+  <text x="690" y="507" text-anchor="middle" font-size="10" font-weight="700" fill="#fcd34d">reflect</text>
 
   <!-- Hindsight -->
   <g filter="url(#shadow)">
-    <rect x="730" y="142" width="426" height="406" rx="14" fill="#101a24" stroke="rgba(34,211,238,0.38)"/>
+    <rect x="730" y="142" width="426" height="410" rx="14" fill="#101a24" stroke="rgba(34,211,238,0.38)"/>
   </g>
   <rect x="730" y="142" width="426" height="4" rx="2" fill="#34d399" opacity="0.85"/>
   <text x="752" y="178" font-size="19" font-weight="800" fill="#f7fafc">Hindsight memory engine</text>
@@ -122,35 +123,37 @@
   <g font-size="12.5">
     <circle cx="760" cy="240" r="3.5" fill="#22d3ee"/>
     <text x="774" y="244" font-weight="700" fill="#f1f5f9">Retain</text>
-    <text x="774" y="261" font-size="11.5" fill="#9fb0c4">Every write mirrored with typed tags: project:&lt;slug&gt;, type:&lt;error|decision|fix|…&gt;</text>
+    <text x="774" y="261" font-size="11.3" fill="#9fb0c4">Every write mirrored with typed tags: project:&lt;slug&gt;,</text>
+    <text x="774" y="276" font-size="11.3" fill="#9fb0c4">type:&lt;error | decision | fix | feature | task | …&gt;</text>
 
-    <circle cx="760" cy="288" r="3.5" fill="#22d3ee"/>
-    <text x="774" y="292" font-weight="700" fill="#f1f5f9">Recall</text>
-    <text x="774" y="309" font-size="11.5" fill="#9fb0c4">Semantic + keyword (BM25) + graph + temporal retrieval, tag-filtered</text>
+    <circle cx="760" cy="301" r="3.5" fill="#22d3ee"/>
+    <text x="774" y="305" font-weight="700" fill="#f1f5f9">Recall</text>
+    <text x="774" y="322" font-size="11.3" fill="#9fb0c4">Semantic + keyword + graph + temporal retrieval, tag-filtered</text>
 
-    <circle cx="760" cy="336" r="3.5" fill="#22d3ee"/>
-    <text x="774" y="340" font-weight="700" fill="#f1f5f9">Reflect</text>
-    <text x="774" y="357" font-size="11.5" fill="#9fb0c4">Reasoned answers across memories, observations and Pages (<tspan fill="#67e8f9">ask_brain</tspan>)</text>
+    <circle cx="760" cy="347" r="3.5" fill="#22d3ee"/>
+    <text x="774" y="351" font-weight="700" fill="#f1f5f9">Reflect</text>
+    <text x="774" y="368" font-size="11.3" fill="#9fb0c4">Reasoned answers across memories and Pages (<tspan fill="#67e8f9">ask_brain</tspan>)</text>
 
-    <circle cx="760" cy="384" r="3.5" fill="#22d3ee"/>
-    <text x="774" y="388" font-weight="700" fill="#f1f5f9">Observations</text>
-    <text x="774" y="405" font-size="11.5" fill="#9fb0c4">Facts consolidated in the background into deduplicated beliefs</text>
+    <circle cx="760" cy="393" r="3.5" fill="#22d3ee"/>
+    <text x="774" y="397" font-weight="700" fill="#f1f5f9">Observations</text>
+    <text x="774" y="414" font-size="11.3" fill="#9fb0c4">Facts consolidated in the background into deduplicated beliefs</text>
 
-    <circle cx="760" cy="432" r="3.5" fill="#34d399"/>
-    <text x="774" y="436" font-weight="700" fill="#f1f5f9">Living Pages (6)</text>
-    <text x="774" y="453" font-size="11.5" fill="#9fb0c4">Project Brief · Architecture · Decisions Log</text>
-    <text x="774" y="468" font-size="11.5" fill="#9fb0c4">Known Failure Patterns · Current Progress · GitHub Pulse</text>
+    <circle cx="760" cy="439" r="3.5" fill="#34d399"/>
+    <text x="774" y="443" font-weight="700" fill="#f1f5f9">Living Pages (6)</text>
+    <text x="774" y="460" font-size="11.3" fill="#9fb0c4">Project Brief · Architecture · Decisions Log</text>
+    <text x="774" y="475" font-size="11.3" fill="#9fb0c4">Known Failure Patterns · Current Progress · GitHub Pulse</text>
   </g>
 
-  <line x1="752" y1="488" x2="1134" y2="488" stroke="#223041"/>
-  <text x="752" y="508" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#7c8da3">WHY ERRORS BECOME MEMORY</text>
-  <text x="752" y="525" font-size="11.5" fill="#cbd5e1">Fingerprint dedupe → dead ends recorded → verify_fix requires evidence</text>
-  <text x="752" y="541" font-size="11.5" fill="#cbd5e1">→ sync retain → next agent (any tool) recalls dead ends first, then the fix</text>
+  <line x1="752" y1="492" x2="1134" y2="492" stroke="#223041"/>
+  <text x="752" y="511" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#7c8da3">WHY ERRORS BECOME MEMORY</text>
+  <text x="752" y="528" font-size="11" fill="#cbd5e1">Fingerprint dedupe → dead ends recorded → verify_fix requires evidence</text>
+  <text x="752" y="543" font-size="11" fill="#cbd5e1">→ sync retain → any agent recalls dead ends first, then the fix</text>
 
   <!-- footer -->
-  <text x="44" y="612" font-size="12" font-weight="600" fill="#7c8da3">No vector DB · No custom RAG · No second memory store</text>
-  <text x="44" y="633" font-size="11.5" fill="#5f7389">Superior = typed workflow layer (SQLite) + memory &amp; intelligence layer (Hindsight)</text>
-  <text x="1156" y="633" text-anchor="end" font-size="11.5" fill="#5f7389">hindsight.vectorize.io</text>
+  <text x="44" y="602" font-size="12" font-weight="600" fill="#7c8da3">No vector DB · No custom RAG · No second memory store</text>
+  <text x="44" y="623" font-size="11.5" fill="#5f7389">Sync retain (async:false) on read-after-write paths · async mirrors elsewhere</text>
+  <text x="44" y="643" font-size="11.5" fill="#5f7389">Superior = typed workflow layer (SQLite) + memory &amp; intelligence layer (Hindsight)</text>
+  <text x="1156" y="643" text-anchor="end" font-size="11.5" fill="#5f7389">hindsight.vectorize.io</text>
 </svg>
 </div>
 </body></html>

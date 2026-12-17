@@ -147,16 +147,26 @@ Built with: Hindsight Cloud · Vercel · Turso · Supabase Auth
 
 ---
 
-## What to capture as screenshots (put under `docs/screenshots/` and reference in the README / walkthrough)
+## Screenshot checklist (existing set in `docs/images/`)
 
-1. `01-landing.png` — landing hero
-2. `02-projects.png` — workspace with project cards (after onboarding)
-3. `03-onboarding-step2.png` — ingest checklist + pages synthesising
-4. `04-onboarding-step3-connected.png` — token + command + "Agent connected ✓"
-5. `05-overview.png` — project overview (KPIs + Project Brief)
-6. `06-brain-pages.png` — Living Pages
-7. `07-error-e104.png` — error case file with dead ends + verified fix
-8. `08-agents-tokens.png` — Agents & MCP page (token list + snippets + tools)
-9. `09-terminal-mcp.png` — terminal showing the `claude mcp add` command + agent calling `get_project_context`
+Already captured and committed:
+
+- `docs/images/01-overview.png` — project overview (KPIs + Project Brief)
+- `docs/images/03-error-e104.png` · `03b-e104-dead-ends.png` · `03c-error-intelligence-list.png` — Error Intelligence
+- `docs/images/04-living-pages.png` · `04b-known-failure-patterns.png` — The Brain → Living Pages
+- `docs/images/05-agents-mcp.png` · `05b-mcp-tools.png` · `06-agent-activity.png` · `06-agents-in-sync.png` — Agents & MCP
+- `docs/images/07-ask-the-brain.png` · `08-memory-stream.png` · `09-recall.png` — Brain tabs
+- `docs/images/10-work.png` · `11-decisions.png` · `12-github-pulse.png` — Work, Decisions, GitHub Pulse
+- `docs/images/_cover.html` · `_architecture.html` — cover / architecture graphics source
+
+**Still worth capturing for the onboarding story** (save into `docs/images/`):
+
+1. `00-landing.png` — landing hero
+2. `02-login.png` — Create account tab
+3. `02b-projects.png` — workspace with project cards (after onboarding)
+4. `02c-onboarding-step1.png` — Connect a repository form
+5. `02d-onboarding-step2.png` — ingest checklist + Pages synthesising
+6. `02e-onboarding-step3-connected.png` — token + hosted MCP command + "Agent connected ✓"
+7. `02f-terminal-mcp.png` — terminal showing `claude mcp add` + the agent calling `get_project_context`
 
 Tip: capture screenshots at 1440×900 with dark theme; crop to the browser content (no bookmarks bar / tabs).

@@ -268,7 +268,8 @@ mismatch was expecting issues on a repo that has none):
 | `docs/DEPLOYMENT.md` | Free-tier deploy guide: Turso, Supabase Auth, Vercel env vars, migration, seeding, verification, pitfalls | ✅ updated |
 | `docs/VIDEO-SCRIPT.md` | Scene-by-scene demo video script + 60 s cutdown + screenshot checklist | ✅ |
 | `.env.example` | Every env var incl. Supabase + `SUPERIOR_AGENT_TOKEN` | ✅ updated |
-| `docs/screenshots/` | 9 screenshots listed in the video script | ⬜ capture before submission |
+| `docs/images/` | Dashboard screenshots (overview, E-104, living pages, agents/MCP, brain tabs, work, decisions, GitHub) | ✅ captured |
+| `docs/images/` (onboarding set) | Landing, login, projects, onboarding steps 1–3, agent-connected, terminal MCP call — list in `docs/VIDEO-SCRIPT.md` | ⬜ capture before submission |
 
 **Submission write-up template (problem → solution → how Hindsight is used):**
 1. **Problem** — every agent starts from zero; context trapped in sessions; bugs re-debugged; decisions re-litigated.
