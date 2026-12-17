@@ -171,9 +171,11 @@ server.registerTool(
     try {
       const r = await api("/api/brain/recall", { method: "POST", body: { query, tags } });
       if (!r.results?.length) return ok(`No memories matched "${query}".`);
-      const L = [`Recalled ${r.results.length} memories for "${query}":`, ""];
-      r.results.forEach((m, i) => {
-        L.push(`${i + 1}. [${m.type}] ${m.text}`);
+      const shown = r.results.slice(0, 14);
+      const L = [`Recalled ${r.results.length} memories for "${query}"${r.results.length > shown.length ? ` (showing top ${shown.length})` : ""}:`, ""];
+      shown.forEach((m, i) => {
+        const text = String(m.text || "").length > 520 ? String(m.text).slice(0, 520) + "…" : m.text;
+        L.push(`${i + 1}. [${m.type}] ${text}`);
         L.push(`   context: ${m.context || "—"} · tags: ${(m.tags || []).join(", ") || "—"} · mentioned: ${m.mentioned_at || "—"}${m.document_id ? ` · doc: ${m.document_id}` : ""}`);
       });
       return ok(L.join("\n"));

@@ -114,7 +114,7 @@ export default function GithubPage() {
   const openIssues = issues.filter((i) => i.state === "open").length;
   const openPrs = prs.filter((i) => i.state === "open").length;
   const mergedPrs = prs.filter((i) => i.state === "merged").length;
-  const repoName = meta.repo_meta?.full_name || "VishruthSai123/superior";
+  const repoName = meta.repo_meta?.full_name || "VishruthSai123/superior-brain";
 
   return (
     <div>

@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <GitBranch className="size-2.5" /> main
             </span>
           </div>
-          <div className="mt-1 truncate pl-7 text-[11px] text-muted-foreground">VishruthSai123/superior</div>
+          <div className="mt-1 truncate pl-7 text-[11px] text-muted-foreground">VishruthSai123/superior-brain</div>
         </div>
 
         <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-3">

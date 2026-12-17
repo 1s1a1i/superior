@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     const actor = String(body.actor || "Human");
     const r = await hsReflect(DEFAULT_BANK, query, {
       context: body.context ? String(body.context) : "Question asked from the Superior project brain dashboard",
-      budget: body.budget || "mid",
-      max_tokens: body.max_tokens ? Number(body.max_tokens) : 1400,
+      budget: body.budget || "low",
+      max_tokens: body.max_tokens ? Number(body.max_tokens) : 900,
     });
     addEvent(PROJECT_ID, "memory", actor, "Asked the brain", query.slice(0, 160));
     return NextResponse.json({ ok: true, answer: r.text || "", based_on: r.based_on || null, usage: r.usage || null });

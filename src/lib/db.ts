@@ -169,8 +169,8 @@ export function seedDatabase(force = false) {
     "superior",
     "One project. One evolving brain. Any agent.",
     "Superior is a persistent project intelligence layer that keeps every AI coding agent synchronized with a project's complete development context — architecture, features, tasks, decisions, errors, logs, GitHub issues and PRs. Agents read from and write to one shared brain powered by Hindsight, so context moves freely between Claude Code, Codex, OpenCode or any MCP client.",
-    "https://github.com/VishruthSai123/superior",
-    "VishruthSai123/superior",
+    "https://github.com/VishruthSai123/superior-brain",
+    "VishruthSai123/superior-brain",
     "superior",
     "You are the shared engineering brain for the Superior project. You remember its architecture, features, tasks, decisions, errors, failed debugging attempts, verified fixes, logs, GitHub issues and pull requests so any coding agent can pick up exactly where development stands and never repeat a known dead end.",
     agoIso(6 * DAY)
@@ -365,11 +365,11 @@ export function seedDatabase(force = false) {
 
   // ---------- GitHub items ----------
   const gh: [string, string, number, string, string, string, string, string, string, number, number, string | null][] = [
-    ["GH-14", "issue", 14, "MCP: expose recall_similar_errors(query) for near-duplicate fingerprints", "open", "vishruth-dev", JSON.stringify(["enhancement", "mcp"]), "Agents should be able to search case files semantically, not only by exact fingerprint. Wire Hindsight recall + solution join.", "https://github.com/VishruthSai123/superior/issues/14", 2 * DAY, 6 * HOUR, null],
-    ["GH-13", "issue", 13, "Known Failure Patterns page empty after tag scope change", "open", "codex-agent", JSON.stringify(["bug", "hindsight", "pages"]), "Repro: create a page with tags [project:superior, type:error] → refresh completes with empty content. Tracked as E-104.", "https://github.com/VishruthSai123/superior/issues/13", 6 * HOUR, 25 * MIN, "E-104"],
-    ["GH-11", "issue", 11, "Cross-agent handoff fails on Windows paths in MCP config", "closed", "claude-agent", JSON.stringify(["bug", "mcp"]), "Use forward slashes and the absolute node.exe path in stdio config. Fixed in mcp/README.md.", "https://github.com/VishruthSai123/superior/issues/11", 3 * DAY, 2 * DAY, "E-103"],
-    ["GH-12", "pr", 12, "feat(mcp): verify_fix + regression evidence", "open", "codex-agent", JSON.stringify(["mcp", "memory"]), "Adds verify_fix tool that writes the solution and sync-retains it to Hindsight. Verified 24/24 retain→recall.", "https://github.com/VishruthSai123/superior/pull/12", 1 * DAY, 3 * HOUR, "E-101"],
-    ["GH-10", "pr", 10, "feat(brain): render Hindsight Pages in the dashboard", "merged", "claude-agent", JSON.stringify(["ui", "hindsight"]), "Brain → Pages renders Hindsight mental models with staleness badges and a refresh action.", "https://github.com/VishruthSai123/superior/pull/10", 4 * DAY, 2 * DAY, null],
+    ["GH-14", "issue", 14, "MCP: expose recall_similar_errors(query) for near-duplicate fingerprints", "open", "vishruth-dev", JSON.stringify(["enhancement", "mcp"]), "Agents should be able to search case files semantically, not only by exact fingerprint. Wire Hindsight recall + solution join.", "https://github.com/VishruthSai123/superior-brain/issues/14", 2 * DAY, 6 * HOUR, null],
+    ["GH-13", "issue", 13, "Known Failure Patterns page empty after tag scope change", "open", "codex-agent", JSON.stringify(["bug", "hindsight", "pages"]), "Repro: create a page with tags [project:superior, type:error] → refresh completes with empty content. Tracked as E-104.", "https://github.com/VishruthSai123/superior-brain/issues/13", 6 * HOUR, 25 * MIN, "E-104"],
+    ["GH-11", "issue", 11, "Cross-agent handoff fails on Windows paths in MCP config", "closed", "claude-agent", JSON.stringify(["bug", "mcp"]), "Use forward slashes and the absolute node.exe path in stdio config. Fixed in mcp/README.md.", "https://github.com/VishruthSai123/superior-brain/issues/11", 3 * DAY, 2 * DAY, "E-103"],
+    ["GH-12", "pr", 12, "feat(mcp): verify_fix + regression evidence", "open", "codex-agent", JSON.stringify(["mcp", "memory"]), "Adds verify_fix tool that writes the solution and sync-retains it to Hindsight. Verified 24/24 retain→recall.", "https://github.com/VishruthSai123/superior-brain/pull/12", 1 * DAY, 3 * HOUR, "E-101"],
+    ["GH-10", "pr", 10, "feat(brain): render Hindsight Pages in the dashboard", "merged", "claude-agent", JSON.stringify(["ui", "hindsight"]), "Brain → Pages renders Hindsight mental models with staleness badges and a refresh action.", "https://github.com/VishruthSai123/superior-brain/pull/10", 4 * DAY, 2 * DAY, null],
   ];
   const insGh = db.prepare(`INSERT INTO github_items (id, project_id, kind, number, title, state, author, labels, url, body, created_at, updated_at, linked_error_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   for (const g of gh) insGh.run(g[0], PROJECT_ID, g[1], g[2], g[3], g[4], g[5], g[6], g[8], g[7], agoIso(g[9]), agoIso(g[10]), g[11]);

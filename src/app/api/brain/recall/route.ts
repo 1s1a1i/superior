@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     const r = await hsRecall(DEFAULT_BANK, query, {
       tags,
       tags_match: "any",
-      max_tokens: body.max_tokens ? Number(body.max_tokens) : 2048,
+      max_tokens: body.max_tokens ? Number(body.max_tokens) : 1536,
       budget: body.budget || "mid",
     });
     const results = (r.results || []).map((x) => ({
