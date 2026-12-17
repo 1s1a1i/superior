@@ -4,6 +4,8 @@
 
 export const HINDSIGHT_URL = (process.env.HINDSIGHT_URL || "http://localhost:8888").replace(/\/$/, "");
 export const DEFAULT_BANK = process.env.HINDSIGHT_BANK_ID || "superior";
+/** Optional bearer token — required for Hindsight Cloud (https://api.hindsight.ai), optional self-hosted. */
+export const HINDSIGHT_API_KEY = process.env.HINDSIGHT_API_KEY || "";
 
 export interface HsItem {
   content: string;
@@ -54,7 +56,11 @@ async function hs<T = unknown>(path: string, init?: RequestInit, timeoutMs = 120
   try {
     res = await fetch(url, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(HINDSIGHT_API_KEY ? { Authorization: `Bearer ${HINDSIGHT_API_KEY}` } : {}),
+        ...(init?.headers || {}),
+      },
       signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
@@ -130,11 +136,19 @@ export async function hsRetain(
   );
 }
 
-export function fireAndForgetRetain(bank: string, items: HsItem[]) {
-  if (!items.length) return;
-  hsRetain(bank, items, { async: true, timeoutMs: 12_000 }).catch(() => {
-    /* memory mirroring must never break a user write */
-  });
+/**
+ * Enqueue an asynchronous retain (Hindsight extracts facts in the background). Returns true when the
+ * enqueue request was accepted. Awaiting the enqueue is cheap (async:true returns immediately) and —
+ * unlike a detached promise — is safe in serverless runtimes where work after the response is killed.
+ */
+export async function fireAndForgetRetain(bank: string, items: HsItem[]): Promise<boolean> {
+  if (!items.length) return true;
+  try {
+    await hsRetain(bank, items, { async: true, timeoutMs: 12_000 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------- Recall ----------

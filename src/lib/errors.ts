@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getDb, addEvent, nowIso, nextId, PROJECT_ID, getProject } from "./db";
+import { addEvent, all, get, getProject, nowIso, nextId, PROJECT_ID, run } from "./db";
 import type { ErrorAttempt, ErrorCase, ErrorCaseDetail, ErrorSolution } from "./types";
 import {
   DEFAULT_BANK,
@@ -9,6 +9,7 @@ import {
   hsRefreshMentalModel,
   hsRetain,
   projectTags,
+  type HsItem,
 } from "./hindsight";
 
 function parseRow(row: Record<string, unknown>): ErrorCase {
@@ -47,46 +48,45 @@ export function computeFingerprint(errorType: string, message: string, title = "
   return `fp-${hash}`;
 }
 
-function rows<T>(sql: string, ...params: unknown[]): T[] {
-  return getDb().prepare(sql).all(...(params as never[])) as unknown as T[];
-}
-function row<T>(sql: string, ...params: unknown[]): T | undefined {
-  return getDb().prepare(sql).get(...(params as never[])) as unknown as T | undefined;
-}
-
 export interface ErrorListItem extends ErrorCase {
   attempts_count: number;
   failed_attempts_count: number;
   verified_fix: ErrorSolution | null;
 }
 
-export function listErrors(): ErrorListItem[] {
-  const errs = rows<Record<string, unknown>>(
-    `SELECT * FROM errors WHERE project_id = ? ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'investigating' THEN 1 ELSE 2 END, datetime(last_seen_at) DESC`,
-    PROJECT_ID
+export async function listErrors(): Promise<ErrorListItem[]> {
+  const errs = (
+    await all<Record<string, unknown>>(
+      `SELECT * FROM errors WHERE project_id = ? ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'investigating' THEN 1 ELSE 2 END, datetime(last_seen_at) DESC`,
+      PROJECT_ID
+    )
   ).map(parseRow);
-  return errs.map((e) => {
-    const attempts = rows<ErrorAttempt>(`SELECT * FROM error_attempts WHERE error_id = ? ORDER BY datetime(created_at) ASC`, e.id);
-    const sols = rows<Record<string, unknown>>(`SELECT * FROM error_solutions WHERE error_id = ? ORDER BY datetime(verified_at) DESC`, e.id);
-    return {
-      ...e,
-      attempts_count: attempts.length,
-      failed_attempts_count: attempts.filter((a) => a.outcome === "failed").length,
-      verified_fix: sols.length ? (sols[0] as unknown as ErrorSolution) : null,
-    };
-  });
+  return Promise.all(
+    errs.map(async (e) => {
+      const attempts = await all<ErrorAttempt>(`SELECT * FROM error_attempts WHERE error_id = ? ORDER BY datetime(created_at) ASC`, e.id);
+      const sols = await all<Record<string, unknown>>(`SELECT * FROM error_solutions WHERE error_id = ? ORDER BY datetime(verified_at) DESC`, e.id);
+      return {
+        ...e,
+        attempts_count: attempts.length,
+        failed_attempts_count: attempts.filter((a) => a.outcome === "failed").length,
+        verified_fix: sols.length ? (sols[0] as unknown as ErrorSolution) : null,
+      };
+    })
+  );
 }
 
-export function getErrorDetail(id: string): ErrorCaseDetail | null {
-  const raw = row<Record<string, unknown>>(`SELECT * FROM errors WHERE id = ?`, id);
+export async function getErrorDetail(id: string): Promise<ErrorCaseDetail | null> {
+  const raw = await get<Record<string, unknown>>(`SELECT * FROM errors WHERE id = ?`, id);
   if (!raw) return null;
   const e = parseRow(raw);
-  const attempts = rows<ErrorAttempt>(`SELECT * FROM error_attempts WHERE error_id = ? ORDER BY datetime(created_at) ASC`, id);
-  const solutions = rows<ErrorSolution>(`SELECT * FROM error_solutions WHERE error_id = ? ORDER BY datetime(verified_at) DESC`, id);
-  const related_task = e.related_task_id ? row<import("./types").Task>(`SELECT * FROM tasks WHERE id = ?`, e.related_task_id) || null : null;
+  const [attempts, solutions, related_task] = await Promise.all([
+    all<ErrorAttempt>(`SELECT * FROM error_attempts WHERE error_id = ? ORDER BY datetime(created_at) ASC`, id),
+    all<ErrorSolution>(`SELECT * FROM error_solutions WHERE error_id = ? ORDER BY datetime(verified_at) DESC`, id),
+    e.related_task_id ? get<import("./types").Task>(`SELECT * FROM tasks WHERE id = ?`, e.related_task_id) : Promise.resolve(undefined),
+  ]);
   let fix_memory_status: string | null = null;
   if (solutions.length) {
-    const me = row<{ status: string }>(
+    const me = await get<{ status: string }>(
       `SELECT status FROM memory_events WHERE project_id = ? AND kind = 'fix' AND ref_id = ? ORDER BY id DESC LIMIT 1`,
       PROJECT_ID,
       solutions[0].id
@@ -96,10 +96,17 @@ export function getErrorDetail(id: string): ErrorCaseDetail | null {
   return { ...e, attempts, solutions, related_task: related_task || null, fix_memory_status };
 }
 
-function logMemory(kind: string, refId: string, summary: string, status: string, tags: string[]) {
-  getDb()
-    .prepare(`INSERT INTO memory_events (project_id, kind, ref_id, summary, status, tags, created_at) VALUES (?,?,?,?,?,?,?)`)
-    .run(PROJECT_ID, kind, refId, summary, status, JSON.stringify(tags), nowIso());
+async function logMemory(kind: string, refId: string, summary: string, status: string, tags: string[]) {
+  await run(
+    `INSERT INTO memory_events (project_id, kind, ref_id, summary, status, tags, created_at) VALUES (?,?,?,?,?,?,?)`,
+    PROJECT_ID,
+    kind,
+    refId,
+    summary,
+    status,
+    JSON.stringify(tags),
+    nowIso()
+  );
 }
 
 export interface LogErrorInput {
@@ -124,8 +131,7 @@ export interface LogErrorResult {
 }
 
 /** Log an error. Deduplicates by fingerprint/signature/title so recurrence is tracked on one case file. */
-export function logError(input: LogErrorInput): LogErrorResult {
-  const db = getDb();
+export async function logError(input: LogErrorInput): Promise<LogErrorResult> {
   const agent = input.agent || "Agent";
   const errorType = input.error_type || "Error";
   const title = (input.title || input.message || "Untitled error").trim().slice(0, 240);
@@ -133,36 +139,39 @@ export function logError(input: LogErrorInput): LogErrorResult {
   const fingerprint = computeFingerprint(errorType, message || title, title);
   const signature = `${errorType}: ${(message.split("\n")[0] || title).slice(0, 140)}`;
 
-  const candidates = rows<Record<string, unknown>>(`SELECT * FROM errors WHERE project_id = ?`, PROJECT_ID);
-  const match = candidates
-    .map(parseRow)
-    .find(
-      (e) =>
-        e.fingerprint === fingerprint ||
-        e.signature === signature ||
-        e.title.trim().toLowerCase() === title.toLowerCase()
-    );
+  const candidates = (await all<Record<string, unknown>>(`SELECT * FROM errors WHERE project_id = ?`, PROJECT_ID)).map(parseRow);
+  const match = candidates.find(
+    (e) =>
+      e.fingerprint === fingerprint ||
+      e.signature === signature ||
+      e.title.trim().toLowerCase() === title.toLowerCase()
+  );
 
   const now = nowIso();
   if (match) {
     const recurredAfterFix = match.status === "resolved";
-    db.prepare(
-      `UPDATE errors SET recurrence_count = recurrence_count + 1, last_seen_at = ?, last_agent = ?, status = ?, resolved_at = ? WHERE id = ?`
-    ).run(now, agent, recurredAfterFix ? "investigating" : match.status === "open" ? "investigating" : match.status, recurredAfterFix ? null : match.resolved_at, match.id);
+    await run(
+      `UPDATE errors SET recurrence_count = recurrence_count + 1, last_seen_at = ?, last_agent = ?, status = ?, resolved_at = ? WHERE id = ?`,
+      now,
+      agent,
+      recurredAfterFix ? "investigating" : match.status === "open" ? "investigating" : match.status,
+      recurredAfterFix ? null : match.resolved_at,
+      match.id
+    );
     if (input.stack_trace && !match.stack_trace) {
-      db.prepare(`UPDATE errors SET stack_trace = ? WHERE id = ?`).run(input.stack_trace.slice(0, 6000), match.id);
+      await run(`UPDATE errors SET stack_trace = ? WHERE id = ?`, input.stack_trace.slice(0, 6000), match.id);
     }
-    addEvent(
+    await addEvent(
       PROJECT_ID,
       "error",
       agent,
       recurredAfterFix ? `Recurred after fix: ${match.id}` : `Reported ${match.id} again (recurrence ${match.recurrence_count + 1})`,
       `${title}${recurredAfterFix ? " — the verified fix may be incomplete" : ""}`
     );
-    const detail = getErrorDetail(match.id)!;
+    const detail = (await getErrorDetail(match.id))!;
     const deadEnds = detail.attempts.filter((a) => a.outcome === "failed");
     const guidance = buildGuidance(detail, deadEnds);
-    fireAndForgetRetain(DEFAULT_BANK, [
+    await fireAndForgetRetain(DEFAULT_BANK, [
       {
         content: `Error ${match.id} occurred again (recurrence ${match.recurrence_count + 1}) reported by ${agent}: ${title}\nMessage: ${message}${recurredAfterFix ? "\nIMPORTANT: it recurred after a verified fix — the previous fix may be incomplete." : ""}`,
         context: "error occurrence",
@@ -174,11 +183,10 @@ export function logError(input: LogErrorInput): LogErrorResult {
     return { error: detail, existing: true, recurred_after_fix: recurredAfterFix, guidance };
   }
 
-  const id = nextId("E-", "errors");
-  db.prepare(
+  const id = await nextId("E-", "errors");
+  await run(
     `INSERT INTO errors (id, project_id, title, fingerprint, signature, error_type, message, stack_trace, environment, severity, status, recurrence_count, first_seen_at, last_seen_at, resolved_at, related_task_id, file_path, tags, source, last_agent)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-  ).run(
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     id,
     PROJECT_ID,
     title,
@@ -200,29 +208,29 @@ export function logError(input: LogErrorInput): LogErrorResult {
     input.source || "agent",
     agent
   );
-  addEvent(PROJECT_ID, "error", agent, `Reported ${id}`, title);
-  const detail = getErrorDetail(id)!;
+  await addEvent(PROJECT_ID, "error", agent, `Reported ${id}`, title);
+  const detail = (await getErrorDetail(id))!;
   const text = errorDocumentText(detail);
-  logMemory("error", id, `Error case ${id}: ${title}`, "queued", projectTags("superior", "error"));
-  hsRetain(
-    DEFAULT_BANK,
-    [
-      {
-        content: text,
-        context: `error case ${id}`,
-        tags: projectTags("superior", "error"),
-        document_id: `error-${id}`,
-        metadata: { error_id: id, kind: "error", status: "open" },
-      },
-    ],
-    { async: false, timeoutMs: 60_000 }
-  )
-    .then(() => {
-      db.prepare(`UPDATE memory_events SET status = 'stored' WHERE project_id = ? AND ref_id = ? AND kind = 'error'`).run(PROJECT_ID, id);
-    })
-    .catch(() => {
-      db.prepare(`UPDATE memory_events SET status = 'failed' WHERE project_id = ? AND ref_id = ? AND kind = 'error'`).run(PROJECT_ID, id);
-    });
+  await logMemory("error", id, `Error case ${id}: ${title}`, "queued", projectTags("superior", "error"));
+  // async retain enqueue returns quickly; Hindsight extracts facts in the background.
+  try {
+    await hsRetain(
+      DEFAULT_BANK,
+      [
+        {
+          content: text,
+          context: `error case ${id}`,
+          tags: projectTags("superior", "error"),
+          document_id: `error-${id}`,
+          metadata: { error_id: id, kind: "error", status: "open" },
+        },
+      ],
+      { async: true, timeoutMs: 12_000 }
+    );
+    await run(`UPDATE memory_events SET status = 'stored' WHERE project_id = ? AND ref_id = ? AND kind = 'error'`, PROJECT_ID, id);
+  } catch {
+    await run(`UPDATE memory_events SET status = 'failed' WHERE project_id = ? AND ref_id = ? AND kind = 'error'`, PROJECT_ID, id);
+  }
 
   return {
     error: detail,
@@ -261,29 +269,37 @@ export interface AddAttemptInput {
   notes?: string;
 }
 
-export function addAttempt(errorId: string, input: AddAttemptInput): { error: ErrorCaseDetail; attempt: ErrorAttempt } | null {
-  const detail = getErrorDetail(errorId);
+export async function addAttempt(errorId: string, input: AddAttemptInput): Promise<{ error: ErrorCaseDetail; attempt: ErrorAttempt } | null> {
+  const detail = await getErrorDetail(errorId);
   if (!detail) return null;
-  const db = getDb();
   const agent = input.agent || "Agent";
   const outcome = ["failed", "partial", "worked"].includes(input.outcome) ? input.outcome : "failed";
-  const attemptId = nextId("A-", "error_attempts");
+  const attemptId = await nextId("A-", "error_attempts");
   const now = nowIso();
-  db.prepare(
-    `INSERT INTO error_attempts (id, error_id, agent, approach, command, outcome, failure_reason, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?)`
-  ).run(attemptId, errorId, agent, input.approach.slice(0, 1000), (input.command || "").slice(0, 2000), outcome, (input.failure_reason || "").slice(0, 1500), (input.notes || "").slice(0, 1500), now);
+  await run(
+    `INSERT INTO error_attempts (id, error_id, agent, approach, command, outcome, failure_reason, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+    attemptId,
+    errorId,
+    agent,
+    input.approach.slice(0, 1000),
+    (input.command || "").slice(0, 2000),
+    outcome,
+    (input.failure_reason || "").slice(0, 1500),
+    (input.notes || "").slice(0, 1500),
+    now
+  );
   if (detail.status === "open") {
-    db.prepare(`UPDATE errors SET status = 'investigating', last_seen_at = ?, last_agent = ? WHERE id = ?`).run(now, agent, errorId);
+    await run(`UPDATE errors SET status = 'investigating', last_seen_at = ?, last_agent = ? WHERE id = ?`, now, agent, errorId);
   } else {
-    db.prepare(`UPDATE errors SET last_seen_at = ?, last_agent = ? WHERE id = ?`).run(now, agent, errorId);
+    await run(`UPDATE errors SET last_seen_at = ?, last_agent = ? WHERE id = ?`, now, agent, errorId);
   }
   const label = outcome === "failed" ? "Failed attempt" : outcome === "partial" ? "Partial attempt" : "Working attempt (unverified)";
-  addEvent(PROJECT_ID, "agent", agent, `${label} on ${errorId}`, input.approach + (input.failure_reason ? ` → ${input.failure_reason}` : ""));
-  logMemory("attempt", attemptId, `Attempt ${attemptId} on ${errorId} (${outcome}): ${input.approach}`, "queued", projectTags("superior", "attempt"));
+  await addEvent(PROJECT_ID, "agent", agent, `${label} on ${errorId}`, input.approach + (input.failure_reason ? ` → ${input.failure_reason}` : ""));
+  await logMemory("attempt", attemptId, `Attempt ${attemptId} on ${errorId} (${outcome}): ${input.approach}`, "queued", projectTags("superior", "attempt"));
 
-  const updated = getErrorDetail(errorId)!;
+  const updated = (await getErrorDetail(errorId))!;
   const narr = `Attempt ${attemptId} on error ${errorId} by ${agent} [${outcome}]: ${input.approach}${input.command ? `\nCommand: ${input.command}` : ""}${input.failure_reason ? `\nWhy it did not work: ${input.failure_reason}` : ""}${input.notes ? `\nNotes: ${input.notes}` : ""}`;
-  fireAndForgetRetain(DEFAULT_BANK, [
+  const items: HsItem[] = [
     {
       content: narr,
       context: `debugging attempt for ${errorId}`,
@@ -291,7 +307,6 @@ export function addAttempt(errorId: string, input: AddAttemptInput): { error: Er
       document_id: `attempt-${attemptId}`,
       metadata: { error_id: errorId, attempt_id: attemptId, outcome, agent },
     },
-    // Refresh the case document so Pages and recall see the new attempt (idempotent document_id replace)
     ...(outcome === "worked"
       ? [
           {
@@ -303,7 +318,11 @@ export function addAttempt(errorId: string, input: AddAttemptInput): { error: Er
           },
         ]
       : []),
-  ]);
+  ];
+  // Await the enqueue call (fast with async:true) so serverless runtimes never drop the mirror.
+  const enqueued = await fireAndForgetRetain(DEFAULT_BANK, items);
+  if (enqueued) await run(`UPDATE memory_events SET status = 'stored' WHERE project_id = ? AND ref_id = ? AND kind = 'attempt'`, PROJECT_ID, attemptId);
+  else await run(`UPDATE memory_events SET status = 'failed' WHERE project_id = ? AND ref_id = ? AND kind = 'attempt'`, PROJECT_ID, attemptId);
   return { error: updated, attempt: updated.attempts.find((a) => a.id === attemptId)! };
 }
 
@@ -322,15 +341,13 @@ export async function verifyFix(
   errorId: string,
   input: VerifyFixInput
 ): Promise<{ error: ErrorCaseDetail; solution: ErrorSolution; hindsight: { stored: boolean; error?: string; pages_refreshed?: string[] } } | null> {
-  const detail = getErrorDetail(errorId);
+  const detail = await getErrorDetail(errorId);
   if (!detail) return null;
-  const db = getDb();
   const verifiedBy = input.verified_by || "Agent";
   const now = nowIso();
-  const solId = nextId("S-", "error_solutions");
-  db.prepare(
-    `INSERT INTO error_solutions (id, error_id, attempt_id, root_cause, fix_summary, fix_steps, verification, verification_evidence, verified_by, verified_at, confidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)`
-  ).run(
+  const solId = await nextId("S-", "error_solutions");
+  await run(
+    `INSERT INTO error_solutions (id, error_id, attempt_id, root_cause, fix_summary, fix_steps, verification, verification_evidence, verified_by, verified_at, confidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     solId,
     errorId,
     input.attempt_id || null,
@@ -343,12 +360,12 @@ export async function verifyFix(
     now,
     Math.max(0, Math.min(100, input.confidence ?? 90))
   );
-  db.prepare(`UPDATE errors SET status = 'resolved', resolved_at = ?, last_seen_at = ?, last_agent = ? WHERE id = ?`).run(now, now, verifiedBy, errorId);
-  addEvent(PROJECT_ID, "fix", verifiedBy, `Verified fix for ${errorId}`, input.fix_summary.slice(0, 180));
+  await run(`UPDATE errors SET status = 'resolved', resolved_at = ?, last_seen_at = ?, last_agent = ? WHERE id = ?`, now, now, verifiedBy, errorId);
+  await addEvent(PROJECT_ID, "fix", verifiedBy, `Verified fix for ${errorId}`, input.fix_summary.slice(0, 180));
   // Record the mirror as queued first; it only becomes "stored" after Hindsight actually confirms the retain.
-  logMemory("fix", solId, `Verified fix ${solId} for ${errorId}: ${input.fix_summary.slice(0, 120)}`, "queued", projectTags("superior", "fix"));
+  await logMemory("fix", solId, `Verified fix ${solId} for ${errorId}: ${input.fix_summary.slice(0, 120)}`, "queued", projectTags("superior", "fix"));
 
-  const updated = getErrorDetail(errorId)!;
+  const updated = (await getErrorDetail(errorId))!;
   const text = errorDocumentText(updated);
   const tags = projectTags("superior", "error", ["status:resolved", "verified:true"]);
   const hindsight: { stored: boolean; error?: string; pages_refreshed?: string[] } = { stored: false };
@@ -368,33 +385,34 @@ export async function verifyFix(
       { async: false, timeoutMs: 90_000 }
     );
     hindsight.stored = true;
-    db.prepare(`UPDATE memory_events SET status = 'stored' WHERE project_id = ? AND kind = 'fix' AND ref_id = ?`).run(PROJECT_ID, solId);
-    // Any Page about failures is now stale — refresh it in the background.
+    await run(`UPDATE memory_events SET status = 'stored' WHERE project_id = ? AND kind = 'fix' AND ref_id = ?`, PROJECT_ID, solId);
+    // Any Page about failures is now stale — refresh it in the background. (Await the enqueue only.)
     try {
       const models = await hsListMentalModels(DEFAULT_BANK, { detail: "metadata" });
       const targets = models.filter((m) => /fail|error|bug|incident|playbook/i.test(m.name));
-      for (const m of targets) {
-        hsRefreshMentalModel(DEFAULT_BANK, m.id).catch(() => {});
-      }
+      await Promise.all(targets.map((m) => hsRefreshMentalModel(DEFAULT_BANK, m.id).catch(() => {})));
       hindsight.pages_refreshed = targets.map((m) => m.name);
     } catch {
       /* page refresh is best-effort */
     }
   } catch (e) {
     hindsight.error = e instanceof Error ? e.message.slice(0, 300) : String(e);
-    db.prepare(`UPDATE memory_events SET status = 'failed' WHERE project_id = ? AND kind = 'fix' AND ref_id = ?`).run(PROJECT_ID, solId);
+    await run(`UPDATE memory_events SET status = 'failed' WHERE project_id = ? AND kind = 'fix' AND ref_id = ?`, PROJECT_ID, solId);
   }
 
-  const finalDetail = getErrorDetail(errorId)!;
+  const finalDetail = (await getErrorDetail(errorId))!;
   return { error: finalDetail, solution: finalDetail.solutions.find((s) => s.id === solId)!, hindsight };
 }
 
-export function searchErrors(query: string): { query: string; matches: ErrorCaseDetail[] } {
+export async function searchErrors(query: string): Promise<{ query: string; matches: ErrorCaseDetail[] }> {
   const q = query.trim().toLowerCase();
-  const all = rows<Record<string, unknown>>(`SELECT * FROM errors WHERE project_id = ?`, PROJECT_ID).map(parseRow);
-  if (!q) return { query, matches: all.map((e) => getErrorDetail(e.id)!) };
+  const allErrs = (await all<Record<string, unknown>>(`SELECT * FROM errors WHERE project_id = ?`, PROJECT_ID)).map(parseRow);
+  if (!q) {
+    const matches = await Promise.all(allErrs.map((e) => getErrorDetail(e.id)));
+    return { query, matches: matches.filter((m): m is ErrorCaseDetail => !!m) };
+  }
   const tokens = q.split(/\s+/).filter((t) => t.length > 1);
-  const scored = all
+  const scored = allErrs
     .map((e) => {
       const hay = `${e.id} ${e.title} ${e.message} ${e.signature} ${e.fingerprint} ${e.error_type} ${e.file_path} ${(e.tags || []).join(" ")}`.toLowerCase();
       let score = 0;
@@ -405,7 +423,8 @@ export function searchErrors(query: string): { query: string; matches: ErrorCase
     })
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
-  return { query, matches: scored.map((s) => getErrorDetail(s.e.id)!) };
+  const matches = await Promise.all(scored.map((s) => getErrorDetail(s.e.id)));
+  return { query, matches: matches.filter((m): m is ErrorCaseDetail => !!m) };
 }
 
 export async function refreshErrorPages(): Promise<{ refreshed: string[] }> {
@@ -419,6 +438,6 @@ export async function refreshErrorPages(): Promise<{ refreshed: string[] }> {
   }
 }
 
-export function projectBank(): string {
-  return getProject()?.bank_id || DEFAULT_BANK;
+export async function projectBank(): Promise<string> {
+  return (await getProject())?.bank_id || DEFAULT_BANK;
 }

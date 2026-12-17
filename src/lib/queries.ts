@@ -1,39 +1,39 @@
-import { getDb, getProject, PROJECT_ID, parseJson } from "./db";
+import { all, getProject, PROJECT_ID, parseJson } from "./db";
 import { listErrors } from "./errors";
 import { getGithubItems, getGithubMeta } from "./github";
-import type { ActivityEvent, Component, Decision, ErrorCase, Feature, MemoryEvent, Task } from "./types";
+import type { ActivityEvent, Component, Decision, ErrorCase, Feature, MemoryEvent, Project, Task } from "./types";
 import { DEFAULT_BANK, hsHealth, hsListMentalModels, hsStats, type HsMentalModel } from "./hindsight";
 
-export function getTasks(): Task[] {
-  const rows = getDb().prepare(`SELECT * FROM tasks WHERE project_id = ? ORDER BY id ASC`).all(PROJECT_ID) as unknown as (Task & { labels: unknown })[];
+export async function getTasks(): Promise<Task[]> {
+  const rows = await all<Task & { labels: unknown }>(`SELECT * FROM tasks WHERE project_id = ? ORDER BY id ASC`, PROJECT_ID);
   return rows.map((r) => ({ ...r, labels: parseJson<string[]>(r.labels, []) }));
 }
 
-export function getFeatures(): Feature[] {
-  return getDb().prepare(`SELECT * FROM features WHERE project_id = ? ORDER BY id ASC`).all(PROJECT_ID) as unknown as Feature[];
+export async function getFeatures(): Promise<Feature[]> {
+  return all<Feature>(`SELECT * FROM features WHERE project_id = ? ORDER BY id ASC`, PROJECT_ID);
 }
 
-export function getDecisions(): Decision[] {
-  const rows = getDb().prepare(`SELECT * FROM decisions WHERE project_id = ? ORDER BY datetime(decided_at) DESC`).all(PROJECT_ID) as unknown as (Decision & { tags: unknown })[];
+export async function getDecisions(): Promise<Decision[]> {
+  const rows = await all<Decision & { tags: unknown }>(`SELECT * FROM decisions WHERE project_id = ? ORDER BY datetime(decided_at) DESC`, PROJECT_ID);
   return rows.map((r) => ({ ...r, tags: parseJson<string[]>(r.tags, []) }));
 }
 
-export function getComponents(): Component[] {
-  const rows = getDb().prepare(`SELECT * FROM components WHERE project_id = ? ORDER BY sort ASC`).all(PROJECT_ID) as unknown as (Component & { file_paths: unknown })[];
+export async function getComponents(): Promise<Component[]> {
+  const rows = await all<Component & { file_paths: unknown }>(`SELECT * FROM components WHERE project_id = ? ORDER BY sort ASC`, PROJECT_ID);
   return rows.map((r) => ({ ...r, file_paths: parseJson<string[]>(r.file_paths, []) }));
 }
 
-export function getActivity(limit = 60): ActivityEvent[] {
-  return getDb().prepare(`SELECT * FROM events WHERE project_id = ? ORDER BY id DESC LIMIT ?`).all(PROJECT_ID, limit) as unknown as ActivityEvent[];
+export async function getActivity(limit = 60): Promise<ActivityEvent[]> {
+  return all<ActivityEvent>(`SELECT * FROM events WHERE project_id = ? ORDER BY id DESC LIMIT ?`, PROJECT_ID, limit);
 }
 
-export function getMemoryEvents(limit = 200): MemoryEvent[] {
-  const rows = getDb().prepare(`SELECT * FROM memory_events WHERE project_id = ? ORDER BY id DESC LIMIT ?`).all(PROJECT_ID, limit) as unknown as (MemoryEvent & { tags: unknown })[];
+export async function getMemoryEvents(limit = 200): Promise<MemoryEvent[]> {
+  const rows = await all<MemoryEvent & { tags: unknown }>(`SELECT * FROM memory_events WHERE project_id = ? ORDER BY id DESC LIMIT ?`, PROJECT_ID, limit);
   return rows.map((r) => ({ ...r, tags: parseJson<string[]>(r.tags, []) }));
 }
 
 export interface OverviewPayload {
-  project: NonNullable<ReturnType<typeof getProject>>;
+  project: Project;
   stats: {
     featuresShipped: number;
     featuresTotal: number;
@@ -80,15 +80,19 @@ export async function getBrainModels(force = false): Promise<{ models: HsMentalM
 }
 
 export async function getOverview(): Promise<OverviewPayload> {
-  const project = getProject()!;
-  const tasks = getTasks();
-  const features = getFeatures();
-  const components = getComponents();
-  const errors = listErrors();
-  const ghItems = getGithubItems();
-  const ghMeta = getGithubMeta();
-  const events = getActivity(40);
-  const memEvents = getMemoryEvents(500);
+  const project = (await getProject())!;
+  if (!project) throw new Error("Project is not seeded. POST /api/seed first.");
+  const [tasks, features, components, errors, ghItems, ghMeta, events, memEvents, activityAll] = await Promise.all([
+    getTasks(),
+    getFeatures(),
+    getComponents(),
+    listErrors(),
+    getGithubItems(),
+    getGithubMeta(),
+    getActivity(40),
+    getMemoryEvents(500),
+    getActivity(300),
+  ]);
 
   const tasksByStatus: Record<string, number> = { backlog: 0, todo: 0, in_progress: 0, review: 0, done: 0 };
   for (const t of tasks) tasksByStatus[t.status] = (tasksByStatus[t.status] || 0) + 1;
@@ -106,7 +110,7 @@ export async function getOverview(): Promise<OverviewPayload> {
     .slice(0, 5);
 
   const agentsMap = new Map<string, { name: string; actions: number; last_active: string }>();
-  for (const ev of getActivity(300)) {
+  for (const ev of activityAll) {
     const actor = ev.actor || "System";
     if (actor === "Hindsight" || actor === "System" || actor === "Superior" || actor === "GitHub Sync") continue;
     const cur = agentsMap.get(actor) || { name: actor, actions: 0, last_active: ev.created_at };

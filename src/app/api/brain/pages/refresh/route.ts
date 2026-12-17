@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       }
     }
     if (refreshed.length) {
-      addEvent(PROJECT_ID, "memory", String(body.actor || "Hindsight"), `Refreshed ${refreshed.length} living page${refreshed.length > 1 ? "s" : ""}`, refreshed.join(", "));
+      await addEvent(PROJECT_ID, "memory", String(body.actor || "Hindsight"), `Refreshed ${refreshed.length} living page${refreshed.length > 1 ? "s" : ""}`, refreshed.join(", "));
     }
     return NextResponse.json({ ok: failed.length === 0, refreshed, failed });
   } catch (e) {

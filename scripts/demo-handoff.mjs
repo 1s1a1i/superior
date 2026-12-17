@@ -73,7 +73,7 @@ async function resetE104() {
   try {
     await fetch(`${HS}/v1/default/banks/${BANK}/memories`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(process.env.HINDSIGHT_API_KEY ? { Authorization: `Bearer ${process.env.HINDSIGHT_API_KEY}` } : {}) },
       body: JSON.stringify({
         items: [
           {

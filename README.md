@@ -245,12 +245,17 @@ data/superior.db              # SQLite (gitignored, recreated by seed)
 
 | Variable | Default | Used by |
 |---|---|---|
-| `HINDSIGHT_URL` | `http://localhost:8888` | app, scripts |
+| `HINDSIGHT_URL` | `http://localhost:8888` | app, scripts — set to `https://api.hindsight.ai` for Hindsight Cloud |
+| `HINDSIGHT_API_KEY` | — | app, scripts — Bearer token for Hindsight Cloud (not needed for local OSS Hindsight) |
 | `HINDSIGHT_BANK_ID` | `superior` | app, scripts |
+| `HINDSIGHT_CP_URL` | `http://localhost:9999` (or `https://ui.hindsight.ai` when a cloud key is set) | "Memory explorer" link |
+| `TURSO_DATABASE_URL` | — | app — when set, uses hosted Turso (libSQL) instead of the local SQLite file |
+| `TURSO_AUTH_TOKEN` | — | app — Turso token |
+| `SUPERIOR_DB_PATH` | `./data/superior.db` | app — local SQLite path (ignored when `TURSO_DATABASE_URL` is set) |
 | `SUPERIOR_API_URL` | `http://localhost:3000` | MCP server, scripts |
 | `SUPERIOR_AGENT_NAME` | `mcp-agent` | MCP server (stamped on writes) |
-| `SUPERIOR_DB_PATH` | `./data/superior.db` | app |
-| `GITHUB_TOKEN` | falls back to `gh auth token` | GitHub sync |
+| `GITHUB_TOKEN` | falls back to `gh auth token` | GitHub sync (required on Vercel) |
+| `SEED_SECRET` | — | when set, `POST /api/seed?force=1` requires `x-seed-secret` / `?secret=` |
 
 ## Design notes & lessons encoded in the brain
 
@@ -260,10 +265,23 @@ data/superior.db              # SQLite (gitignored, recreated by seed)
 - **A fix is verified only with evidence** — `verify_fix` requires root cause, fix summary and verification evidence; unverified "worked" attempts stay provisional. (D-003)
 - **Memory never breaks a user write** — Hindsight failures are caught and surfaced in the Memory stream as `queued/failed`, while SQLite stays authoritative.
 
-## Deployment
+## Deployment (free, production-ready, always-on)
 
-- **Local demo (used for the hackathon):** Hindsight + Superior + optional Control Plane on one machine; expose with a tunnel if judges need a public URL.
-- **Cloud path:** deploy the Next.js app to Vercel, point `HINDSIGHT_URL`/`HINDSIGHT_API_KEY` to a Hindsight Cloud bank (or a self-hosted Hindsight container), and set a hosted SQLite/Postgres-compatible `SUPERIOR_DB_PATH`/database. The app is fully env-driven.
+Full guide → **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**. The recommended free stack:
+
+| Piece | Host | Free option |
+|---|---|---|
+| Superior app (Next.js dashboard + REST API) | **Vercel Hobby** | `vercel --prod` from this repo |
+| Database (typed workflow state) | **Turso** (hosted libSQL/SQLite) | `turso db create superior` |
+| Memory engine (recall · reflect · observations · Pages) | **Hindsight Cloud** | sign up at <https://ui.hindsight.ai>, promo `MEMHACK1218` → $50 credits |
+
+The codebase is environment-driven:
+- **Local / single host:** no env → SQLite file `data/superior.db` + Hindsight at `localhost:8888`.
+- **Serverless cloud:** `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` → hosted libSQL; `HINDSIGHT_URL=https://api.hindsight.ai` + `HINDSIGHT_API_KEY` → Hindsight Cloud. Same code, same APIs, no refactor.
+- **Production build:** `npm run build && npm run start` passes with all API routes dynamic.
+- **Post-deploy seeding:** `POST https://<app>/api/seed` (once on the empty DB) then `SUPERIOR_API_URL=https://<app> HINDSIGHT_URL=https://api.hindsight.ai HINDSIGHT_API_KEY=… node scripts/bootstrap-hindsight.mjs` — the bootstrap script is fully remote (it marks mirror state through `POST /api/brain/memory-status`, no local SQLite access).
+- **Safety:** `POST /api/seed?force=1` is blocked unless `SEED_SECRET` is configured and supplied via `x-seed-secret`; set `GITHUB_TOKEN` on Vercel so **Sync GitHub** works without the `gh` CLI.
+- **Agents against the cloud brain:** point `mcp/server.mjs` at the deployed URL (`SUPERIOR_API_URL=https://<app>`) — MCP remains local stdio, tools call your HTTPS API; or use Hindsight Cloud's native MCP endpoint `https://api.hindsight.ai/mcp/superior/` with the Bearer key.
 
 ## Credits & licenses
 

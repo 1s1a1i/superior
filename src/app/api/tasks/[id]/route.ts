@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, addEvent, nowIso, PROJECT_ID, parseJson } from "@/lib/db";
+import { addEvent, get, nowIso, parseJson, PROJECT_ID, run } from "@/lib/db";
 import { getTasks } from "@/lib/queries";
 import { fireAndForgetRetain, projectTags, taskDocumentText, DEFAULT_BANK } from "@/lib/hindsight";
 
@@ -9,8 +9,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     const { id } = await params;
     const body = await req.json();
-    const db = getDb();
-    const cur = db.prepare(`SELECT * FROM tasks WHERE id = ?`).get(id) as Record<string, unknown> | undefined;
+    const cur = await get<Record<string, unknown>>(`SELECT * FROM tasks WHERE id = ?`, id);
     if (!cur) return NextResponse.json({ error: "task not found" }, { status: 404 });
     const actor = String(body.actor || "Human");
     const next: Record<string, unknown> = { ...cur };
@@ -18,9 +17,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (body[k] !== undefined) next[k] = String(body[k]);
     }
     if (Array.isArray(body.labels)) next.labels = JSON.stringify(body.labels.map(String));
-    db.prepare(
-      `UPDATE tasks SET title = ?, description = ?, status = ?, priority = ?, assignee = ?, labels = ?, feature_id = ?, updated_at = ? WHERE id = ?`
-    ).run(
+    await run(
+      `UPDATE tasks SET title = ?, description = ?, status = ?, priority = ?, assignee = ?, labels = ?, feature_id = ?, updated_at = ? WHERE id = ?`,
       String(next.title),
       String(next.description || ""),
       String(next.status),
@@ -35,9 +33,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (body.status !== undefined && body.status !== cur.status) changed.push(`status ${cur.status} → ${body.status}`);
     if (body.assignee !== undefined && body.assignee !== cur.assignee) changed.push(`assignee → ${body.assignee}`);
     const verb = body.status === "done" && cur.status !== "done" ? `Completed ${id}` : `Updated ${id}`;
-    addEvent(PROJECT_ID, "task", actor, verb, `${next.title}${changed.length ? ` (${changed.join(", ")})` : ""}`);
+    await addEvent(PROJECT_ID, "task", actor, verb, `${next.title}${changed.length ? ` (${changed.join(", ")})` : ""}`);
     const labels = parseJson<string[]>(next.labels, []);
-    fireAndForgetRetain(DEFAULT_BANK, [
+    await fireAndForgetRetain(DEFAULT_BANK, [
       {
         content: taskDocumentText({
           id,
@@ -54,7 +52,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         metadata: { task_id: id, kind: "task" },
       },
     ]);
-    const task = getTasks().find((t) => t.id === id);
+    const task = (await getTasks()).find((t) => t.id === id);
     return NextResponse.json({ task });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });

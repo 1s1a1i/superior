@@ -1,32 +1,39 @@
-import { DatabaseSync } from "node:sqlite";
+import { createClient, type Client } from "@libsql/client";
 import fs from "node:fs";
 import path from "node:path";
 
 declare global {
   // eslint-disable-next-line no-var
-  var __superiorDb: DatabaseSync | undefined;
+  var __superiorClient: Client | undefined;
+  // eslint-disable-next-line no-var
+  var __superiorSchema: Promise<void> | undefined;
 }
 
-export function dbPath() {
-  return process.env.SUPERIOR_DB_PATH || path.join(process.cwd(), "data", "superior.db");
-}
-
-export function getDb(): DatabaseSync {
-  if (!global.__superiorDb) {
-    const p = dbPath();
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    const db = new DatabaseSync(p);
-    db.exec("PRAGMA journal_mode = WAL;");
-    db.exec("PRAGMA busy_timeout = 5000;");
-    db.exec("PRAGMA foreign_keys = ON;");
-    initSchema(db);
-    global.__superiorDb = db;
+/**
+ * Database target.
+ * - Local dev / self-hosted: SQLite file at data/superior.db (libSQL file: URL), or SUPERIOR_DB_PATH.
+ * - Serverless / production (Vercel, etc.): set TURSO_DATABASE_URL (+ TURSO_AUTH_TOKEN) and the exact same
+ *   code talks to hosted Turso (libSQL over HTTPS) — no other code changes required.
+ */
+export function dbTarget(): { url: string; authToken?: string; local: boolean } {
+  const tursoUrl = process.env.TURSO_DATABASE_URL;
+  if (tursoUrl) {
+    return { url: tursoUrl, authToken: process.env.TURSO_AUTH_TOKEN, local: false };
   }
-  return global.__superiorDb;
+  const filePath = path.resolve(process.env.SUPERIOR_DB_PATH || path.join(process.cwd(), "data", "superior.db"));
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  return { url: "file:" + filePath.replace(/\\/g, "/"), local: true };
 }
 
-function initSchema(db: DatabaseSync) {
-  db.exec(`
+export function getClient(): Client {
+  if (!global.__superiorClient) {
+    const t = dbTarget();
+    global.__superiorClient = createClient({ url: t.url, authToken: t.authToken });
+  }
+  return global.__superiorClient;
+}
+
+const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, tagline TEXT, description TEXT,
     repo_url TEXT, github_repo TEXT, bank_id TEXT, mission TEXT, created_at TEXT NOT NULL
@@ -83,7 +90,73 @@ function initSchema(db: DatabaseSync) {
   CREATE INDEX IF NOT EXISTS idx_attempts_error ON error_attempts(error_id);
   CREATE INDEX IF NOT EXISTS idx_solutions_error ON error_solutions(error_id);
   CREATE INDEX IF NOT EXISTS idx_events_project ON events(project_id);
-  `);
+`;
+
+async function ensureSchema(): Promise<void> {
+  if (!global.__superiorSchema) {
+    global.__superiorSchema = (async () => {
+      const client = getClient();
+      for (const stmt of SCHEMA_SQL.split(";").map((s) => s.trim()).filter(Boolean)) {
+        await client.execute(stmt);
+      }
+      if (dbTarget().local) {
+        try {
+          await client.execute("PRAGMA journal_mode = WAL");
+          await client.execute("PRAGMA busy_timeout = 5000");
+        } catch {
+          /* pragmas are best-effort */
+        }
+      }
+    })().catch((e) => {
+      global.__superiorSchema = undefined;
+      throw e;
+    });
+  }
+  await global.__superiorSchema;
+}
+
+export type SqlArg = string | number | bigint | null | Uint8Array;
+
+function normalizeArg(a: unknown): SqlArg {
+  if (a === undefined) return null;
+  if (typeof a === "boolean") return a ? 1 : 0;
+  if (a instanceof Date) return a.toISOString();
+  return a as SqlArg;
+}
+
+/** Run a SELECT and return plain row objects (bigint values normalised to JS numbers). */
+export async function all<T = Record<string, unknown>>(sql: string, ...args: unknown[]): Promise<T[]> {
+  await ensureSchema();
+  const rs = await getClient().execute({ sql, args: args.map(normalizeArg) });
+  return rs.rows.map((r) => {
+    const raw = r as unknown as Record<string, unknown> & unknown[];
+    const out: Record<string, unknown> = {};
+    rs.columns.forEach((col, i) => {
+      const v = raw[col] !== undefined ? raw[col] : raw[i];
+      out[col] = typeof v === "bigint" ? Number(v) : v;
+    });
+    return out as T;
+  });
+}
+
+export async function get<T = Record<string, unknown>>(sql: string, ...args: unknown[]): Promise<T | undefined> {
+  const rows = await all<T>(sql, ...args);
+  return rows[0];
+}
+
+export async function run(sql: string, ...args: unknown[]): Promise<void> {
+  await ensureSchema();
+  await getClient().execute({ sql, args: args.map(normalizeArg) });
+}
+
+/** Execute many statements atomically (libSQL batch runs them in one write transaction). */
+export async function batch(stmts: { sql: string; args?: unknown[] }[]): Promise<void> {
+  if (!stmts.length) return;
+  await ensureSchema();
+  await getClient().batch(
+    stmts.map((s) => ({ sql: s.sql, args: (s.args || []).map(normalizeArg) })),
+    "write"
+  );
 }
 
 export const PROJECT_ID = "proj_superior";
@@ -109,9 +182,8 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-export function nextId(prefix: string, table: string, idCol = "id", width = 3): string {
-  const db = getDb();
-  const rows = db.prepare(`SELECT ${idCol} AS id FROM ${table}`).all() as { id: string }[];
+export async function nextId(prefix: string, table: string, idCol = "id", width = 3): Promise<string> {
+  const rows = await all<{ id: string }>(`SELECT ${idCol} AS id FROM ${table}`);
   if (prefix === "E-") {
     // Error ids continue the seeded case series (E-101…E-105 → next is E-106+)
     let emax = 105;
@@ -130,9 +202,9 @@ export function nextId(prefix: string, table: string, idCol = "id", width = 3): 
   return `${prefix}${String(max + 1).padStart(width, "0")}`;
 }
 
-export function addEvent(projectId: string, kind: string, actor: string, title: string, detail = "", at = nowIso()) {
-  const db = getDb();
-  db.prepare(`INSERT INTO events (project_id, kind, actor, title, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)`).run(
+export async function addEvent(projectId: string, kind: string, actor: string, title: string, detail = "", at = nowIso()): Promise<void> {
+  await run(
+    `INSERT INTO events (project_id, kind, actor, title, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
     projectId,
     kind,
     actor,
@@ -142,17 +214,29 @@ export function addEvent(projectId: string, kind: string, actor: string, title: 
   );
 }
 
-export function getProject() {
-  const db = getDb();
-  const row = db.prepare(`SELECT * FROM projects WHERE id = ?`).get(PROJECT_ID) as Record<string, unknown> | undefined;
+export async function getProject(): Promise<import("./types").Project | null> {
+  const row = await get<Record<string, unknown>>(`SELECT * FROM projects WHERE id = ?`, PROJECT_ID);
   if (!row) return null;
   return row as unknown as import("./types").Project;
 }
 
-export function seedDatabase(force = false) {
-  const db = getDb();
-  const existing = db.prepare(`SELECT COUNT(*) AS c FROM projects`).get() as { c: number };
-  if (existing.c > 0 && !force) return { seeded: false };
+export async function seedDatabase(force = false): Promise<{ seeded: boolean }> {
+  const existing = await get<{ c: number }>(`SELECT COUNT(*) AS c FROM projects`);
+  if (Number(existing?.c || 0) > 0 && !force) return { seeded: false };
+
+  // The seed body below uses synchronous-looking calls; this collector batches every statement
+  // into one libSQL write transaction (works identically on local file DBs and remote Turso).
+  const stmts: { sql: string; args?: unknown[] }[] = [];
+  const db = {
+    prepare: (sql: string) => ({
+      run: (...args: unknown[]) => {
+        stmts.push({ sql, args });
+      },
+    }),
+    exec: (sql: string) => {
+      for (const s of sql.split(";")) if (s.trim()) stmts.push({ sql: s.trim() });
+    },
+  };
 
   db.exec(`
     DELETE FROM projects; DELETE FROM components; DELETE FROM features; DELETE FROM tasks; DELETE FROM decisions;
@@ -397,5 +481,6 @@ export function seedDatabase(force = false) {
   ];
   for (const m of memRows) insMem.run(PROJECT_ID, m[0], m[1], m[2], "queued", JSON.stringify(["project:superior", `type:${m[0]}`]), agoIso(m[3]));
 
+  await batch(stmts);
   return { seeded: true };
 }

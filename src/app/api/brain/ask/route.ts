@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       budget: body.budget || "low",
       max_tokens: body.max_tokens ? Number(body.max_tokens) : 900,
     });
-    addEvent(PROJECT_ID, "memory", actor, "Asked the brain", query.slice(0, 160));
+    await addEvent(PROJECT_ID, "memory", actor, "Asked the brain", query.slice(0, 160));
     return NextResponse.json({ ok: true, answer: r.text || "", based_on: r.based_on || null, usage: r.usage || null });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e), answer: "" }, { status: 502 });

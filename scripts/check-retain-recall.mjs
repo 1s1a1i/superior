@@ -6,6 +6,8 @@
 
 const HS = (process.env.HINDSIGHT_URL || "http://localhost:8888").replace(/\/$/, "");
 const BANK = process.env.HINDSIGHT_BANK_ID || "superior";
+const HS_KEY = process.env.HINDSIGHT_API_KEY || "";
+const HS_AUTH = HS_KEY ? { Authorization: `Bearer ${HS_KEY}` } : {};
 const runsArg = process.argv.find((a) => a.startsWith("--runs="));
 const RUNS = Math.max(1, Math.min(10, Number(runsArg?.split("=")[1] || 3)));
 
@@ -13,7 +15,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(path, opts = {}, timeoutMs = 180_000) {
   const res = await fetch(HS + path, {
     ...opts,
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    headers: { "Content-Type": "application/json", ...HS_AUTH, ...(opts.headers || {}) },
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();

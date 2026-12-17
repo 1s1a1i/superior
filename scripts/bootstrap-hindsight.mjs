@@ -6,12 +6,16 @@
 const APP = (process.env.SUPERIOR_API_URL || "http://localhost:3000").replace(/\/$/, "");
 const HS = (process.env.HINDSIGHT_URL || "http://localhost:8888").replace(/\/$/, "");
 const BANK = process.env.HINDSIGHT_BANK_ID || "superior";
+const HS_KEY = process.env.HINDSIGHT_API_KEY || "";
+const HS_AUTH = HS_KEY ? { Authorization: `Bearer ${HS_KEY}` } : {};
 const ARGS = new Set(process.argv.slice(2));
 
 async function j(url, opts = {}, timeoutMs = 240_000) {
+  // Attach the Hindsight API key only to Hindsight requests (not to the Superior app API).
+  const auth = url.startsWith(HS) ? HS_AUTH : {};
   const res = await fetch(url, {
     ...opts,
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    headers: { "Content-Type": "application/json", ...auth, ...(opts.headers || {}) },
     signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
@@ -279,12 +283,9 @@ async function waitForPages(minReady = PAGES.length, timeoutMs = 420_000) {
 }
 
 async function markMemoryStored() {
+  // Works for local and remote deployments: the app owns the database, not this script.
   try {
-    const { DatabaseSync } = await import("node:sqlite");
-    const db = new DatabaseSync(process.cwd() + "/data/superior.db");
-    db.exec("PRAGMA busy_timeout = 5000;");
-    db.prepare(`UPDATE memory_events SET status = 'stored' WHERE project_id = 'proj_superior' AND status != 'stored'`).run();
-    db.close();
+    await j(`${APP}/api/brain/memory-status`, { method: "POST", body: JSON.stringify({ action: "mark_stored" }) }, 20_000);
     log("memory_events marked stored");
   } catch (e) {
     log("could not update memory_events:", e.message);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyFix } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
