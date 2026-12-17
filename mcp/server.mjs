@@ -1,25 +1,36 @@
 #!/usr/bin/env node
-// Superior MCP server — stdio transport.
+// Superior MCP server — stdio bridge.
 // Gives any MCP-capable coding agent the project brain: recall context, log errors,
 // record debugging attempts (dead ends), verify fixes, update work and record decisions.
 //
 // Config:
-//   SUPERIOR_API_URL   default http://localhost:3000
-//   SUPERIOR_AGENT_NAME default "mcp-agent"
+//   SUPERIOR_API_URL        default http://localhost:3000  (e.g. https://superior-lake.vercel.app)
+//   SUPERIOR_AGENT_TOKEN    project-scoped token (sup_agt_…) generated in the dashboard → Agents & MCP
+//   SUPERIOR_AGENT_NAME     default "mcp-agent" (or the token label when omitted)
+//   SUPERIOR_PROJECT_ID     only used without a token (defaults to the public demo project proj_superior)
+//
+// Prefer the hosted Streamable-HTTP MCP endpoint (${SUPERIOR_API_URL}/api/mcp) when your agent supports it:
+//   claude mcp add --transport http superior https://<your-app>/api/mcp --header "Authorization: Bearer sup_agt_…"
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
 const API = (process.env.SUPERIOR_API_URL || "http://localhost:3000").replace(/\/$/, "");
-const AGENT = process.env.SUPERIOR_AGENT_NAME || "mcp-agent";
+const TOKEN = process.env.SUPERIOR_AGENT_TOKEN || "";
+let AGENT = process.env.SUPERIOR_AGENT_NAME || "mcp-agent";
+let PREFIX = "";
+let BANK = "superior";
 
-async function api(path, { method = "GET", body, timeoutMs = 150_000 } = {}) {
+async function rawApi(path, { method = "GET", body, timeoutMs = 150_000, auth = true } = {}) {
   let res;
   try {
     res = await fetch(`${API}${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: {
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(auth && TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -38,6 +49,24 @@ async function api(path, { method = "GET", body, timeoutMs = 150_000 } = {}) {
     throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg).slice(0, 300));
   }
   return data;
+}
+
+async function api(path, opts = {}) {
+  return rawApi(`${PREFIX}${path}`, opts);
+}
+
+async function initScope() {
+  if (TOKEN) {
+    const me = await rawApi("/api/agent/me", { auth: true, timeoutMs: 20_000 });
+    PREFIX = `/api/projects/${encodeURIComponent(me.projectId)}`;
+    BANK = me.bankId || BANK;
+    if (!process.env.SUPERIOR_AGENT_NAME && me.agentLabel) AGENT = me.agentLabel;
+    console.error(`[superior-mcp] project=${me.projectName} (${me.projectId}) bank=${BANK} agent=${AGENT}`);
+  } else {
+    const projectId = process.env.SUPERIOR_PROJECT_ID || "proj_superior";
+    PREFIX = `/api/projects/${encodeURIComponent(projectId)}`;
+    console.error(`[superior-mcp] no SUPERIOR_AGENT_TOKEN — using public demo project ${projectId} (agent=${AGENT})`);
+  }
 }
 
 const ok = (text) => ({ content: [{ type: "text", text: String(text) }] });
@@ -80,7 +109,7 @@ function fmtCase(c) {
 
 const server = new McpServer({
   name: "superior",
-  version: "1.0.0",
+  version: "1.1.0",
 });
 
 // 1. get_project_context --------------------------------------------------
@@ -95,17 +124,17 @@ server.registerTool(
   async () => {
     try {
       const [ov, pages, errors, decisions] = await Promise.all([
-        api("/api/overview"),
-        api("/api/brain/pages").catch(() => ({ ok: false, pages: [] })),
-        api("/api/errors"),
-        api("/api/decisions"),
+        api("/overview"),
+        api("/brain/pages").catch(() => ({ ok: false, pages: [] })),
+        api("/errors"),
+        api("/decisions"),
       ]);
       const s = ov.stats;
       const L = [];
       L.push(`# Superior project brain — ${ov.project.name}`);
-      L.push(`> ${ov.project.tagline}`);
+      L.push(`> ${ov.project.tagline || ov.project.description || ""}`);
       L.push("");
-      L.push(`Repository: ${ov.project.repo_url}  ·  Hindsight memory bank: \`${ov.project.bank_id}\`  ·  Hindsight: ${ov.hindsight?.ok ? "ONLINE" : "OFFLINE"}`);
+      L.push(`Repository: ${ov.project.repo_url || "(none connected)"}  ·  Hindsight memory bank: \`${ov.project.bank_id || BANK}\`  ·  Hindsight: ${ov.hindsight?.ok ? "ONLINE" : "OFFLINE"}`);
       L.push("");
       L.push(`## Where development stands`);
       L.push(`- Features: ${s.featuresShipped}/${s.featuresTotal} shipped (avg ${s.featuresAvgProgress}%)`);
@@ -161,7 +190,7 @@ server.registerTool(
   {
     title: "Recall memories",
     description:
-      "Search Superior's Hindsight memory bank (semantic + keyword + graph + temporal): raw facts, experiences, consolidated observations. Optional tags filter, e.g. ['type:error'] or ['type:decision'].",
+      "Search this project's Hindsight memory bank (semantic + keyword + graph + temporal): raw facts, experiences, consolidated observations. Optional tags filter, e.g. ['type:error'] or ['type:decision'].",
     inputSchema: {
       query: z.string().describe("Natural language query"),
       tags: z.array(z.string()).optional().describe("Optional tag filter (any match), e.g. type:error, type:decision, error:E-104"),
@@ -169,7 +198,7 @@ server.registerTool(
   },
   async ({ query, tags }) => {
     try {
-      const r = await api("/api/brain/recall", { method: "POST", body: { query, tags } });
+      const r = await api("/brain/recall", { method: "POST", body: { query, tags } });
       if (!r.results?.length) return ok(`No memories matched "${query}".`);
       const shown = r.results.slice(0, 14);
       const L = [`Recalled ${r.results.length} memories for "${query}"${r.results.length > shown.length ? ` (showing top ${shown.length})` : ""}:`, ""];
@@ -196,7 +225,7 @@ server.registerTool(
   },
   async ({ query }) => {
     try {
-      const r = await api("/api/brain/ask", { method: "POST", body: { query, actor: AGENT } });
+      const r = await api("/brain/ask", { method: "POST", body: { query, actor: AGENT } });
       return ok(`Hindsight reflect answer:\n\n${r.answer || "(empty)"}`);
     } catch (e) {
       return fail(e);
@@ -217,8 +246,8 @@ server.registerTool(
   },
   async ({ content, context }) => {
     try {
-      const r = await api("/api/brain/remember", { method: "POST", body: { content, context, actor: AGENT, kind: "memory" } });
-      return ok(r.ok ? `Remembered in Hindsight (bank superior).` : `Hindsight did not confirm: ${JSON.stringify(r)}`);
+      const r = await api("/brain/remember", { method: "POST", body: { content, context, actor: AGENT, kind: "memory" } });
+      return ok(r.ok ? `Remembered in Hindsight (bank ${BANK}).` : `Hindsight did not confirm: ${JSON.stringify(r)}`);
     } catch (e) {
       return fail(e);
     }
@@ -236,12 +265,10 @@ server.registerTool(
   },
   async ({ query }) => {
     try {
-      const r = await api(`/api/errors/lookup?q=${encodeURIComponent(query)}`);
+      const r = await api(`/errors/lookup?q=${encodeURIComponent(query)}`);
       if (!r.matches?.length) return ok(`No known error case matches "${query}". If you are debugging this, call report_error to open a case file.`);
       const L = [`Found ${r.matches.length} matching case file(s). Read the dead ends before trying anything.`, ""];
-      for (const c of r.matches.slice(0, 4)) {
-        L.push(fmtCase(c), "", "---", "");
-      }
+      for (const c of r.matches.slice(0, 4)) L.push(fmtCase(c), "", "---", "");
       return ok(L.join("\n"));
     } catch (e) {
       return fail(e);
@@ -269,11 +296,11 @@ server.registerTool(
   },
   async (args) => {
     try {
-      const r = await api("/api/errors", { method: "POST", body: { ...args, agent: AGENT, source: "mcp" } });
+      const r = await api("/errors", { method: "POST", body: { ...args, agent: AGENT, source: "mcp" } });
       const c = r.error;
       const L = [];
       if (r.existing) {
-        L.push(`⚠️ This failure is ALREADY a known case (${c.id}) — matched by fingerprint. Recurrence #${c.recurrence_count} recorded.`);
+        L.push(`This failure is ALREADY a known case (${c.id}) — matched by fingerprint. Recurrence #${c.recurrence_count} recorded.`);
         if (r.recurred_after_fix) L.push(`It RECURRED AFTER A VERIFIED FIX — the earlier fix may be incomplete. Case reopened for investigation.`);
       } else {
         L.push(`Created new case file ${c.id} (fingerprint ${c.fingerprint}) and mirrored it into Hindsight.`);
@@ -304,7 +331,7 @@ server.registerTool(
   },
   async ({ error_id, ...rest }) => {
     try {
-      const r = await api(`/api/errors/${encodeURIComponent(error_id)}/attempts`, { method: "POST", body: { ...rest, agent: AGENT } });
+      const r = await api(`/errors/${encodeURIComponent(error_id)}/attempts`, { method: "POST", body: { ...rest, agent: AGENT } });
       const a = r.attempt;
       return ok(
         `Recorded attempt ${a.id} on ${error_id} [${a.outcome}] by ${AGENT}.` +
@@ -337,13 +364,13 @@ server.registerTool(
   },
   async ({ error_id, ...rest }) => {
     try {
-      const r = await api(`/api/errors/${encodeURIComponent(error_id)}/verify`, { method: "POST", body: { ...rest, verified_by: AGENT } });
+      const r = await api(`/errors/${encodeURIComponent(error_id)}/verify`, { method: "POST", body: { ...rest, verified_by: AGENT } });
       const hs = r.hindsight || {};
       const L = [
-        `✅ Fix verified for ${error_id} and case marked resolved.`,
+        `Fix verified for ${error_id} and case marked resolved.`,
         hs.stored
           ? `Synchronously retained in Hindsight — the next agent that asks about this failure gets the verified fix.`
-          : `⚠️ Stored locally, but Hindsight sync failed (${hs.error || "unknown error"}). The in-memory recall may lag until a retry succeeds.`,
+          : `Stored locally, but Hindsight sync failed (${hs.error || "unknown error"}). The in-memory recall may lag until a retry succeeds.`,
       ];
       if (hs.pages_refreshed?.length) L.push(`Living page refresh scheduled: ${hs.pages_refreshed.join(", ")}.`);
       return ok(L.join("\n"));
@@ -358,7 +385,7 @@ server.registerTool(
   "create_task",
   {
     title: "Create a task",
-    description: "Create a task on the Superior work board (retained into Hindsight as type:task).",
+    description: "Create a task on the project work board (retained into Hindsight as type:task).",
     inputSchema: {
       title: z.string(),
       description: z.string().optional(),
@@ -371,7 +398,7 @@ server.registerTool(
   },
   async (args) => {
     try {
-      const r = await api("/api/tasks", { method: "POST", body: { ...args, actor: AGENT } });
+      const r = await api("/tasks", { method: "POST", body: { ...args, actor: AGENT } });
       return ok(`Created task ${r.task.id}: ${r.task.title} [${r.task.status} · ${r.task.priority} · ${r.task.assignee}]`);
     } catch (e) {
       return fail(e);
@@ -396,7 +423,7 @@ server.registerTool(
   },
   async ({ task_id, ...rest }) => {
     try {
-      const r = await api(`/api/tasks/${encodeURIComponent(task_id)}`, { method: "PATCH", body: { ...rest, actor: AGENT } });
+      const r = await api(`/tasks/${encodeURIComponent(task_id)}`, { method: "PATCH", body: { ...rest, actor: AGENT } });
       return ok(`Updated ${r.task.id}: ${r.task.title} → status ${r.task.status}, assignee ${r.task.assignee}. Event logged and retained into Hindsight.`);
     } catch (e) {
       return fail(e);
@@ -423,11 +450,11 @@ server.registerTool(
   async ({ feature_id, ...rest }) => {
     try {
       if (feature_id) {
-        const r = await api(`/api/features/${encodeURIComponent(feature_id)}`, { method: "PATCH", body: { ...rest, actor: AGENT } });
+        const r = await api(`/features/${encodeURIComponent(feature_id)}`, { method: "PATCH", body: { ...rest, actor: AGENT } });
         return ok(`Updated feature ${r.feature.id}: ${r.feature.name} → ${r.feature.status} (${r.feature.progress}%)`);
       }
       if (!rest.name) return fail("name is required when creating a feature");
-      const r = await api("/api/features", { method: "POST", body: { ...rest, actor: AGENT } });
+      const r = await api("/features", { method: "POST", body: { ...rest, actor: AGENT } });
       return ok(`Created feature ${r.feature.id}: ${r.feature.name} [${r.feature.status} ${r.feature.progress}%]`);
     } catch (e) {
       return fail(e);
@@ -453,7 +480,7 @@ server.registerTool(
   },
   async (args) => {
     try {
-      const r = await api("/api/decisions", { method: "POST", body: { ...args, decided_by: AGENT, actor: AGENT } });
+      const r = await api("/decisions", { method: "POST", body: { ...args, decided_by: AGENT, actor: AGENT } });
       return ok(`Recorded decision ${r.decision.id}: ${r.decision.title} [${r.decision.status}]. Hindsight memory: ${r.memory}.`);
     } catch (e) {
       return fail(e);
@@ -474,7 +501,7 @@ server.registerTool(
   },
   async ({ title, detail }) => {
     try {
-      const r = await api("/api/activity", { method: "POST", body: { title, detail, actor: AGENT } });
+      await api("/activity", { method: "POST", body: { title, detail, actor: AGENT } });
       return ok(`Logged progress for ${AGENT}: ${title}`);
     } catch (e) {
       return fail(e);
@@ -482,6 +509,7 @@ server.registerTool(
   }
 );
 
+await initScope();
 const transport = new StdioServerTransport();
 await server.connect(transport);
-console.error(`[superior-mcp] ready — api=${API} agent=${AGENT}`);
+console.error(`[superior-mcp] ready — api=${API} scope=${PREFIX} agent=${AGENT}`);

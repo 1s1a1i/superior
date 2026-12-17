@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { addEvent, all, batch, get, getProject, nowIso, PROJECT_ID, run } from "./db";
 import type { GithubItem } from "./types";
 
-function ghToken(): string | null {
+export function ghToken(): string | null {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
   if (process.env.GH_TOKEN) return process.env.GH_TOKEN;
   try {
@@ -14,10 +14,10 @@ function ghToken(): string | null {
   }
 }
 
-async function ghGet<T>(path: string, token: string | null): Promise<T> {
+export async function ghGet<T>(path: string, token: string | null, opts: { raw?: boolean } = {}): Promise<T> {
   const res = await fetch(`https://api.github.com${path}`, {
     headers: {
-      Accept: "application/vnd.github+json",
+      Accept: opts.raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
       "User-Agent": "superior-project-brain",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
@@ -28,13 +28,14 @@ async function ghGet<T>(path: string, token: string | null): Promise<T> {
     const text = await res.text().catch(() => "");
     throw new Error(`GitHub ${path} → ${res.status} ${text.slice(0, 120)}`);
   }
+  if (opts.raw) return (await res.text()) as unknown as T;
   return (await res.json()) as T;
 }
 
-export async function getGithubItems(): Promise<GithubItem[]> {
+export async function getGithubItems(projectId: string = PROJECT_ID): Promise<GithubItem[]> {
   const rows = await all<GithubItem & { labels: unknown }>(
     `SELECT * FROM github_items WHERE project_id = ? ORDER BY CASE kind WHEN 'pr' THEN 0 ELSE 1 END, number DESC`,
-    PROJECT_ID
+    projectId
   );
   return rows.map((r) => ({ ...r, labels: safeLabels(r.labels) }));
 }
@@ -77,9 +78,9 @@ export interface SyncResult {
   message?: string;
 }
 
-export async function syncGitHub(): Promise<SyncResult> {
-  const project = await getProject();
-  if (!project?.github_repo) return { ok: false, error: "No github_repo configured on the project" };
+export async function syncGitHub(projectId: string = PROJECT_ID): Promise<SyncResult> {
+  const project = await getProject(projectId);
+  if (!project?.github_repo) return { ok: false, error: "No GitHub repository is connected to this project yet." };
   const token = ghToken();
   let repo: { full_name?: string; description?: string; stargazers_count?: number; open_issues_count?: number };
   let issues: GhIssue[];
@@ -94,14 +95,12 @@ export async function syncGitHub(): Promise<SyncResult> {
     return { ok: false, error: e instanceof Error ? e.message : String(e), repo: project.github_repo };
   }
 
-  // Preserve error links that already exist for the same item number + kind.
   const existing = await all<{ kind: string; number: number; linked_error_id: string | null }>(
     `SELECT kind, number, linked_error_id FROM github_items WHERE project_id = ?`,
-    PROJECT_ID
+    projectId
   );
   const linkMap = new Map(existing.map((r) => [`${r.kind}:${r.number}`, r.linked_error_id]));
-  const knownErrors = new Set((await all<{ id: string }>(`SELECT id FROM errors WHERE project_id = ?`, PROJECT_ID)).map((r) => r.id));
-  // Link an item to a known error case when its title/body references one (e.g. "Tracked as error case E-104").
+  const knownErrors = new Set((await all<{ id: string }>(`SELECT id FROM errors WHERE project_id = ?`, projectId)).map((r) => r.id));
   const linkFor = (kind: string, number: number, title: string, body: string | null | undefined): string | null => {
     const mentioned = `${title}\n${body || ""}`.match(/\bE-\d{3}\b/g) || [];
     const match = mentioned.find((m) => knownErrors.has(m));
@@ -110,7 +109,7 @@ export async function syncGitHub(): Promise<SyncResult> {
 
   const now = nowIso();
   const stmts: { sql: string; args?: unknown[] }[] = [];
-  stmts.push({ sql: `DELETE FROM github_items WHERE project_id = ?`, args: [PROJECT_ID] });
+  stmts.push({ sql: `DELETE FROM github_items WHERE project_id = ?`, args: [projectId] });
   const insertSql = `INSERT OR REPLACE INTO github_items (id, project_id, kind, number, title, state, author, labels, url, body, created_at, updated_at, linked_error_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`;
 
   let issueCount = 0;
@@ -122,7 +121,7 @@ export async function syncGitHub(): Promise<SyncResult> {
       sql: insertSql,
       args: [
         `GH-${it.number}`,
-        PROJECT_ID,
+        projectId,
         "issue",
         it.number,
         it.title,
@@ -145,7 +144,7 @@ export async function syncGitHub(): Promise<SyncResult> {
       sql: insertSql,
       args: [
         `GH-${pr.number}`,
-        PROJECT_ID,
+        projectId,
         "pr",
         pr.number,
         pr.title,
@@ -162,18 +161,20 @@ export async function syncGitHub(): Promise<SyncResult> {
     prCount++;
   }
   stmts.push({
-    sql: `INSERT INTO settings (key, value) VALUES ('github_synced_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    args: [now],
+    sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    args: [`${projectId}:github_synced_at`, now],
   });
   stmts.push({
-    sql: `INSERT INTO settings (key, value) VALUES ('github_repo_meta', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    args: [JSON.stringify({ full_name: repo.full_name, description: repo.description, stars: repo.stargazers_count, open_issues: repo.open_issues_count })],
+    sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    args: [
+      `${projectId}:github_repo_meta`,
+      JSON.stringify({ full_name: repo.full_name, description: repo.description, stars: repo.stargazers_count, open_issues: repo.open_issues_count }),
+    ],
   });
-
   try {
     await batch(stmts);
-    await addEvent(PROJECT_ID, "github", "GitHub Sync", `Synced ${project.github_repo}`, `${issueCount} issues · ${prCount} pull requests`);
-    await refreshTaskFromPrs();
+    await addEvent(projectId, "github", "GitHub Sync", `Synced ${project.github_repo}`, `${issueCount} issues · ${prCount} pull requests`);
+    await refreshTaskFromPrs(projectId);
     return {
       ok: true,
       repo: project.github_repo,
@@ -187,20 +188,19 @@ export async function syncGitHub(): Promise<SyncResult> {
   }
 }
 
-async function refreshTaskFromPrs() {
-  // Simple linkage: a merged PR whose title mentions a task id (T-###) moves that task to done if it is in review.
-  const merged = await all<GithubItem>(`SELECT * FROM github_items WHERE project_id = ? AND kind = 'pr' AND state = 'merged'`, PROJECT_ID);
+async function refreshTaskFromPrs(projectId: string) {
+  const merged = await all<GithubItem>(`SELECT * FROM github_items WHERE project_id = ? AND kind = 'pr' AND state = 'merged'`, projectId);
   for (const pr of merged) {
     const m = String(pr.title).match(/\bT-\d+\b/);
     if (!m) continue;
-    await run(`UPDATE tasks SET status = 'done', updated_at = ? WHERE id = ? AND status IN ('review','in_progress')`, nowIso(), m[0]);
+    await run(`UPDATE tasks SET status = 'done', updated_at = ? WHERE id = ? AND project_id = ? AND status IN ('review','in_progress')`, nowIso(), m[0], projectId);
   }
 }
 
-export async function getGithubMeta(): Promise<{ synced_at: string | null; repo_meta: Record<string, unknown> | null }> {
+export async function getGithubMeta(projectId: string = PROJECT_ID): Promise<{ synced_at: string | null; repo_meta: Record<string, unknown> | null }> {
   const [a, b] = await Promise.all([
-    get<{ value: string }>(`SELECT value FROM settings WHERE key = 'github_synced_at'`),
-    get<{ value: string }>(`SELECT value FROM settings WHERE key = 'github_repo_meta'`),
+    get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, `${projectId}:github_synced_at`),
+    get<{ value: string }>(`SELECT value FROM settings WHERE key = ?`, `${projectId}:github_repo_meta`),
   ]);
   let meta: Record<string, unknown> | null = null;
   try {

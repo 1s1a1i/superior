@@ -6,6 +6,8 @@
 const APP = (process.env.SUPERIOR_API_URL || "http://localhost:3000").replace(/\/$/, "");
 const HS = (process.env.HINDSIGHT_URL || "http://localhost:8888").replace(/\/$/, "");
 const BANK = process.env.HINDSIGHT_BANK_ID || "superior";
+const PROJECT_ID = process.env.SUPERIOR_PROJECT_ID || "proj_superior";
+const API = `${APP}/api/projects/${PROJECT_ID}`;
 const HS_KEY = process.env.HINDSIGHT_API_KEY || "";
 const HS_AUTH = HS_KEY ? { Authorization: `Bearer ${HS_KEY}` } : {};
 const ARGS = new Set(process.argv.slice(2));
@@ -25,7 +27,7 @@ async function j(url, opts = {}, timeoutMs = 240_000) {
   } catch {
     data = text;
   }
-  if (!res.ok) throw new Error(`${opts.method || "GET"} ${url} → ${res.status}: ${typeof data === "string" ? data.slice(0, 300) : JSON.stringify(data).slice(0, 400)}`);
+  if (!res.ok) throw new Error(`${opts.method || "GET"} ${url} â†’ ${res.status}: ${typeof data === "string" ? data.slice(0, 300) : JSON.stringify(data).slice(0, 400)}`);
   return data;
 }
 
@@ -38,19 +40,19 @@ const tags = (type, extra = []) => [P, `type:${type}`, ...extra];
 async function retain(items, label) {
   if (!items.length) return;
   const started = Date.now();
-  log(`retain → ${label} (${items.length} document${items.length === 1 ? "" : "s"})…`);
+  log(`retain â†’ ${label} (${items.length} document${items.length === 1 ? "" : "s"})â€¦`);
   const r = await j(`${HS}/v1/default/banks/${BANK}/memories`, { method: "POST", body: JSON.stringify({ items, async: false }) });
-  log(`  ✓ ${label} stored in ${((Date.now() - started) / 1000).toFixed(1)}s (items=${r.items_count ?? items.length})`);
+  log(`  âœ“ ${label} stored in ${((Date.now() - started) / 1000).toFixed(1)}s (items=${r.items_count ?? items.length})`);
   return r;
 }
 
 async function seedMemories() {
   const [ov, errorsResp, decisionsResp, githubResp, activityResp] = await Promise.all([
-    j(`${APP}/api/overview`),
-    j(`${APP}/api/errors`),
-    j(`${APP}/api/decisions`),
-    j(`${APP}/api/github`),
-    j(`${APP}/api/activity?limit=200`),
+    j(`${API}/overview`),
+    j(`${API}/errors`),
+    j(`${API}/decisions`),
+    j(`${API}/github`),
+    j(`${API}/activity?limit=200`),
   ]);
   const errors = errorsResp.errors || [];
   const decisions = decisionsResp.decisions || [];
@@ -63,14 +65,14 @@ async function seedMemories() {
   // 1. Project brief + architecture
   const archItems = [
     {
-      content: `Project Brief — ${project.name}: ${project.tagline}\n${project.description}\nRepository: ${project.repo_url}\nThe project uses a single Hindsight memory bank "${BANK}". Current state of development: ${ov.stats.featuresShipped}/${ov.stats.featuresTotal} features shipped, ${ov.stats.tasksDone}/${ov.stats.tasksTotal} tasks done, ${ov.stats.tasksByStatus.in_progress} in progress, ${ov.stats.verifiedFixes} verified fixes, ${ov.stats.errorsOpen + ov.stats.errorsInvestigating} open or investigating error cases, ${ov.stats.openIssues} open GitHub issues and ${ov.stats.openPRs} open pull requests.`,
+      content: `Project Brief â€” ${project.name}: ${project.tagline}\n${project.description}\nRepository: ${project.repo_url}\nThe project uses a single Hindsight memory bank "${BANK}". Current state of development: ${ov.stats.featuresShipped}/${ov.stats.featuresTotal} features shipped, ${ov.stats.tasksDone}/${ov.stats.tasksTotal} tasks done, ${ov.stats.tasksByStatus.in_progress} in progress, ${ov.stats.verifiedFixes} verified fixes, ${ov.stats.errorsOpen + ov.stats.errorsInvestigating} open or investigating error cases, ${ov.stats.openIssues} open GitHub issues and ${ov.stats.openPRs} open pull requests.`,
       context: "project overview",
       tags: [P, "type:project"],
       document_id: "project-brief",
       metadata: { kind: "project" },
     },
     ...components.map((c) => ({
-      content: `Architecture component ${c.id} — ${c.name} (${c.kind}, status: ${c.status}).\n${c.description}\nTechnology: ${c.tech}\nFiles / surfaces: ${(c.file_paths || []).join(", ")}`,
+      content: `Architecture component ${c.id} â€” ${c.name} (${c.kind}, status: ${c.status}).\n${c.description}\nTechnology: ${c.tech}\nFiles / surfaces: ${(c.file_paths || []).join(", ")}`,
       context: "system architecture",
       tags: tags("architecture"),
       document_id: `component-${c.id}`,
@@ -102,11 +104,11 @@ async function seedMemories() {
     const attempts = e.attempts || [];
     const deadEnds = attempts.filter((a) => a.outcome === "failed");
     if (deadEnds.length) {
-      lines.push(`Dead ends (failed attempts — agents must NOT retry these):`);
-      for (const a of deadEnds) lines.push(`- ${a.agent}: ${a.approach}${a.command ? ` (command: ${a.command})` : ""} → ${a.failure_reason}`);
+      lines.push(`Dead ends (failed attempts â€” agents must NOT retry these):`);
+      for (const a of deadEnds) lines.push(`- ${a.agent}: ${a.approach}${a.command ? ` (command: ${a.command})` : ""} â†’ ${a.failure_reason}`);
     }
     const partial = attempts.filter((a) => a.outcome === "partial");
-    for (const a of partial) lines.push(`Partial attempt by ${a.agent}: ${a.approach} — ${a.notes}`);
+    for (const a of partial) lines.push(`Partial attempt by ${a.agent}: ${a.approach} â€” ${a.notes}`);
     if (e.verified_fix) {
       const s = e.verified_fix;
       lines.push(`VERIFIED FIX (verified by ${s.verified_by}): ${s.fix_summary}`);
@@ -129,7 +131,7 @@ async function seedMemories() {
   // 4. Features, task board, GitHub pulse (consolidated documents)
   const progressDoc = [
     `Features and development progress for ${project.name}:`,
-    ...features.map((f) => `- ${f.id} ${f.name} — status ${f.status}, ${f.progress}% complete, owner ${f.owner}, priority ${f.priority}. ${f.description}`),
+    ...features.map((f) => `- ${f.id} ${f.name} â€” status ${f.status}, ${f.progress}% complete, owner ${f.owner}, priority ${f.priority}. ${f.description}`),
     "",
     "Task board state (by status):",
     ...["in_progress", "review", "todo", "backlog", "done"].map((st) => {
@@ -186,7 +188,7 @@ const PAGES = [
   {
     id: "page_progress",
     name: "Current Progress",
-    source_query: "What features and tasks are shipped, in progress, in review, or planned — and which agents or people own them?",
+    source_query: "What features and tasks are shipped, in progress, in review, or planned â€” and which agents or people own them?",
     tags: ["type:feature", "type:task"],
     tags_match: "any",
     max_tokens: 1300,
@@ -225,12 +227,12 @@ async function bootstrapPages() {
     min_refresh_interval_seconds: 60,
   });
   // NOTE: tags_match is set explicitly to "any" on purpose. A multi-tag mental model defaults to
-  // all_strict and rebuilds from zero memories (empty page) — that pitfall is error case E-104.
+  // all_strict and rebuilds from zero memories (empty page) â€” that pitfall is error case E-104.
   for (const p of PAGES) {
     const cur = byName.get(p.name);
     try {
       if (cur) {
-        log(`page exists: ${p.name} (${cur.id}) → patch trigger`);
+        log(`page exists: ${p.name} (${cur.id}) â†’ patch trigger`);
         await j(`${HS}/v1/default/banks/${BANK}/mental-models/${cur.id}`, {
           method: "PATCH",
           body: JSON.stringify({ source_query: p.source_query, tags: p.tags, max_tokens: p.max_tokens, trigger: triggerFor(p) }),
@@ -242,12 +244,12 @@ async function bootstrapPages() {
           method: "POST",
           body: JSON.stringify({ id: p.id, name: p.name, source_query: p.source_query, tags: p.tags, max_tokens: p.max_tokens, trigger: triggerFor(p) }),
         });
-        log(`  created ${p.name} → ${JSON.stringify(r).slice(0, 120)}`);
+        log(`  created ${p.name} â†’ ${JSON.stringify(r).slice(0, 120)}`);
         await sleep(1500);
         await j(`${HS}/v1/default/banks/${BANK}/mental-models/${p.id}/refresh`, { method: "POST", body: "{}" }).catch(() => {});
       }
     } catch (e) {
-      log(`  ✗ page ${p.name}: ${e.message}`);
+      log(`  âœ— page ${p.name}: ${e.message}`);
     }
   }
 }
@@ -269,11 +271,11 @@ async function waitForPages(minReady = PAGES.length, timeoutMs = 420_000) {
       .map((m) => `${m.name}:${(m.content || "").trim().length}ch${m.is_stale ? "(stale)" : ""}`)
       .join(" | ");
     if (status !== last) {
-      log(`pages → ${status}`);
+      log(`pages â†’ ${status}`);
       last = status;
     }
     if (ready.length >= minReady) {
-      log(`all ${ready.length} pages have content ✓`);
+      log(`all ${ready.length} pages have content âœ“`);
       return models;
     }
     await sleep(6000);
@@ -285,7 +287,7 @@ async function waitForPages(minReady = PAGES.length, timeoutMs = 420_000) {
 async function markMemoryStored() {
   // Works for local and remote deployments: the app owns the database, not this script.
   try {
-    await j(`${APP}/api/brain/memory-status`, { method: "POST", body: JSON.stringify({ action: "mark_stored" }) }, 20_000);
+    await j(`${API}/brain/memory-status`, { method: "POST", body: JSON.stringify({ action: "mark_stored" }) }, 20_000);
     log("memory_events marked stored");
   } catch (e) {
     log("could not update memory_events:", e.message);
@@ -293,7 +295,7 @@ async function markMemoryStored() {
 }
 
 async function main() {
-  log(`bootstrap → app=${APP} hindsight=${HS} bank=${BANK}`);
+  log(`bootstrap â†’ app=${APP} hindsight=${HS} bank=${BANK}`);
   const health = await j(`${HS}/health`, {}, 8000).catch((e) => ({ error: e.message }));
   log("hindsight health:", JSON.stringify(health).slice(0, 160));
   if (!ARGS.has("--pages-only") && !ARGS.has("--refresh-pages")) {

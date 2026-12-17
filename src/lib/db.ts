@@ -36,8 +36,25 @@ export function getClient(): Client {
 const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, tagline TEXT, description TEXT,
-    repo_url TEXT, github_repo TEXT, bank_id TEXT, mission TEXT, created_at TEXT NOT NULL
+    repo_url TEXT, github_repo TEXT, bank_id TEXT, mission TEXT, created_at TEXT NOT NULL,
+    workspace_id TEXT, is_demo INTEGER DEFAULT 0, status TEXT DEFAULT 'ready', default_branch TEXT DEFAULT 'main', created_by TEXT
   );
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar_url TEXT, created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS workspaces (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT, owner_id TEXT, is_demo INTEGER DEFAULT 0, created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS workspace_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_workspace_members_unique ON workspace_members(workspace_id, user_id);
+  CREATE TABLE IF NOT EXISTS agent_tokens (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, workspace_id TEXT, label TEXT, agent TEXT, token_prefix TEXT,
+    token_hash TEXT NOT NULL, created_by TEXT, last_used_at TEXT, revoked_at TEXT, created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_agent_tokens_project ON agent_tokens(project_id);
+  CREATE INDEX IF NOT EXISTS idx_agent_tokens_hash ON agent_tokens(token_hash);
   CREATE TABLE IF NOT EXISTS components (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT, description TEXT, tech TEXT,
     status TEXT, file_paths TEXT DEFAULT '[]', sort INTEGER DEFAULT 0
@@ -214,14 +231,23 @@ export async function addEvent(projectId: string, kind: string, actor: string, t
   );
 }
 
-export async function getProject(): Promise<import("./types").Project | null> {
-  const row = await get<Record<string, unknown>>(`SELECT * FROM projects WHERE id = ?`, PROJECT_ID);
+export async function getProject(projectId: string = PROJECT_ID): Promise<import("./types").Project | null> {
+  const row = await get<Record<string, unknown>>(`SELECT * FROM projects WHERE id = ?`, projectId);
   if (!row) return null;
   return row as unknown as import("./types").Project;
 }
 
+export async function getWorkspace(workspaceId: string): Promise<import("./types").Workspace | null> {
+  const row = await get<Record<string, unknown>>(`SELECT * FROM workspaces WHERE id = ?`, workspaceId);
+  return (row as unknown as import("./types").Workspace) || null;
+}
+
+/**
+ * Seed (or reset) the public demo project. Scoped strictly to the demo project id, so running it on a
+ * multi-tenant database never touches other users' workspaces or projects.
+ */
 export async function seedDatabase(force = false): Promise<{ seeded: boolean }> {
-  const existing = await get<{ c: number }>(`SELECT COUNT(*) AS c FROM projects`);
+  const existing = await get<{ c: number }>(`SELECT COUNT(*) AS c FROM projects WHERE id = ?`, PROJECT_ID);
   if (Number(existing?.c || 0) > 0 && !force) return { seeded: false };
 
   // The seed body below uses synchronous-looking calls; this collector batches every statement
@@ -239,15 +265,28 @@ export async function seedDatabase(force = false): Promise<{ seeded: boolean }> 
   };
 
   db.exec(`
-    DELETE FROM projects; DELETE FROM components; DELETE FROM features; DELETE FROM tasks; DELETE FROM decisions;
-    DELETE FROM errors; DELETE FROM error_attempts; DELETE FROM error_solutions; DELETE FROM events;
-    DELETE FROM github_items; DELETE FROM memory_events; DELETE FROM settings;
+    DELETE FROM error_attempts WHERE error_id IN (SELECT id FROM errors WHERE project_id = '${PROJECT_ID}');
+    DELETE FROM error_solutions WHERE error_id IN (SELECT id FROM errors WHERE project_id = '${PROJECT_ID}');
+    DELETE FROM components WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM features WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM tasks WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM decisions WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM errors WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM events WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM github_items WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM memory_events WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM agent_tokens WHERE project_id = '${PROJECT_ID}';
+    DELETE FROM settings WHERE key = 'github_synced_at' OR key = 'github_repo_meta' OR key LIKE '${PROJECT_ID}:%';
+    DELETE FROM projects WHERE id = '${PROJECT_ID}';
   `);
 
   const t = nowIso();
   db.prepare(
-    `INSERT INTO projects (id, name, slug, tagline, description, repo_url, github_repo, bank_id, mission, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO workspaces (id, name, slug, owner_id, is_demo, created_at) VALUES ('ws_demo', 'Superior Demo', 'demo', NULL, 1, ?)`
+  ).run(t);
+  db.prepare(
+    `INSERT INTO projects (id, name, slug, tagline, description, repo_url, github_repo, bank_id, mission, created_at, workspace_id, is_demo, status, default_branch, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     PROJECT_ID,
     "Superior",
@@ -258,7 +297,12 @@ export async function seedDatabase(force = false): Promise<{ seeded: boolean }> 
     "VishruthSai123/superior-brain",
     "superior",
     "You are the shared engineering brain for the Superior project. You remember its architecture, features, tasks, decisions, errors, failed debugging attempts, verified fixes, logs, GitHub issues and pull requests so any coding agent can pick up exactly where development stands and never repeat a known dead end.",
-    agoIso(6 * DAY)
+    agoIso(6 * DAY),
+    "ws_demo",
+    1,
+    "ready",
+    "main",
+    null
   );
 
   // ---------- Components ----------

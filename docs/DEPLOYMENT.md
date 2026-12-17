@@ -6,14 +6,17 @@ Superior is built from three pieces. Only the first two need hosting; the third 
 |---|---|---|
 | **Superior app** | Next.js 16 dashboard + REST API + MCP-facing tools | **Vercel (Hobby — free)** |
 | **Memory engine** | Hindsight (retain / recall / reflect / observations / Pages) | **Hindsight Cloud** (`https://api.hindsight.ai`, $50 hackathon credits with promo `MEMHACK1218`) |
-| **Database** | Typed workflow state (tasks, errors, attempts, solutions, decisions, GitHub items) | **Turso** (hosted libSQL/SQLite, free tier) |
+| **Database** | Typed workflow state (users, workspaces, projects, tasks, errors, attempts, solutions, decisions, agent tokens, GitHub items) | **Turso** (hosted libSQL/SQLite, free tier) |
+| **Auth** | Sign-in for the multi-workspace product (email + password; GitHub OAuth optional) | **Supabase Auth** (free tier) — auth only, app data stays in Turso |
 
-Result: a stable HTTPS URL like `https://superior.vercel.app` that is **always on**, works for every judge, and needs no laptop, Docker or tunnel running.
+Result: a stable HTTPS URL like `https://superior-lake.vercel.app` that is **always on**, works for every judge, and needs no laptop, Docker or tunnel running.
 
 ```
-Judge / Agent ──HTTPS──► Vercel (Next.js app + /api/*)  ──HTTPS──► Turso (libSQL, hosted SQLite)
-                               │
-                               └──HTTPS + Bearer key──► Hindsight Cloud (bank "superior": recall / reflect / Pages)
+User ──► Vercel: Supabase session cookie ──► /api/projects/[projectId]/* ──► Turso (rows scoped by project_id + membership)
+Agent ─► Vercel: Authorization: Bearer sup_agt_… ──► /api/mcp (hosted Streamable HTTP, 13 tools)
+                                                        │
+                                                        └──► Hindsight Cloud (one bank per project: recall / reflect / Pages)
+Judge ─► /p/proj_superior  (public seeded demo project — no account needed)
 ```
 
 The app supports **both** modes automatically:
@@ -30,7 +33,8 @@ The app supports **both** modes automatically:
    - Create an API key (starts with `hsk_…` or similar).
 2. **Turso database** (2-minute CLI setup — see Step 1)
 3. **Vercel account** — `vercel login` (free Hobby plan). Any account works; the repo lives at `github.com/1s1a1i/superior`.
-4. **(Optional) GitHub token** — only needed for the "Sync GitHub" button on the deployed site (Vercel has no `gh` CLI). A fine-grained read-only public token or classic token with `public_repo` scope is enough.
+4. **(Optional) GitHub token** — needed for "Sync GitHub" and repo ingestion on the deployed site (Vercel has no `gh` CLI). A fine-grained read-only public token or classic token with `public_repo` scope is enough.
+5. **Supabase project** (auth only) — create a free project at <https://supabase.com> → **Project Settings → API** gives the URL, `anon` key and `service_role` key. Email + password sign-in works out of the box with the service role (sign-up creates already-confirmed users). To also offer **Continue with GitHub**, enable the GitHub provider under **Authentication → Providers** and add `<APP>/auth/callback` as a redirect URL — the login page shows the button automatically once enabled.
 
 ---
 
@@ -50,7 +54,11 @@ Keep these two values:
 - `TURSO_DATABASE_URL=libsql://…`
 - `TURSO_AUTH_TOKEN=…`
 
-> Tables are created automatically on first use (`CREATE TABLE IF NOT EXISTS`). No migration step needed.
+> Tables are created automatically on first use (`CREATE TABLE IF NOT EXISTS`). To add the multi-tenant tables/columns to an existing database (workspaces, users, agent_tokens, project.workspace_id/is_demo/status) and backfill the seeded project as the public demo workspace, run once:
+> ```bash
+> node scripts/migrate-multitenant.mjs --target cloud   # uses TURSO_* env vars
+> node scripts/migrate-multitenant.mjs --target local   # local file DB
+> ```
 
 ---
 
@@ -66,10 +74,15 @@ vercel env add HINDSIGHT_API_KEY production      # your Hindsight Cloud key
 vercel env add HINDSIGHT_BANK_ID production      # superior
 vercel env add TURSO_DATABASE_URL production     # libsql://…
 vercel env add TURSO_AUTH_TOKEN production
-vercel env add GITHUB_TOKEN production           # optional, for Sync GitHub
+vercel env add GITHUB_TOKEN production           # optional, for Sync GitHub + repo ingestion
 vercel env add SEED_SECRET production            # optional, enables protected force-reseed
+vercel env add NEXT_PUBLIC_SUPABASE_URL production       # --type config (public)
+vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production   # --type config (public anon key)
+vercel env add SUPABASE_SERVICE_ROLE_KEY production       # secret, server-only
 vercel --prod
 ```
+
+> Vercel CLI: `NEXT_PUBLIC_*` variables must be stored as **Config** (not Secret): `vercel env add NAME production --value "<value>" --type config`. The service role key is a Secret.
 
 Alternative (no CLI): import `https://github.com/1s1a1i/superior` in the Vercel dashboard → add the same environment variables under **Settings → Environment Variables** → Deploy.
 
@@ -99,7 +112,7 @@ $env:HINDSIGHT_BANK_ID="superior"
 node scripts/bootstrap-hindsight.mjs
 ```
 
-`bootstrap-hindsight.mjs` works remotely: it reads project state from `SUPERIOR_API_URL` (public API), retains the documents into Hindsight (with `Authorization: Bearer $HINDSIGHT_API_KEY`), creates/patches the six Pages, waits until they contain synthesized content, and marks the memory mirror as stored via `POST /api/brain/memory-status` — no direct SQLite access needed.
+`bootstrap-hindsight.mjs` works remotely: it reads project state from `SUPERIOR_API_URL` (public API), retains the documents into Hindsight (with `Authorization: Bearer $HINDSIGHT_API_KEY`), creates/patches the six Pages, waits until they contain synthesized content, and marks the memory mirror as stored via `POST /api/projects/proj_superior/brain/memory-status` — no direct SQLite access needed.
 
 > `POST /api/seed?force=1` (wipe & re-seed) is **disabled** unless `SEED_SECRET` is set, and then requires header `x-seed-secret: <secret>` or `?secret=<secret>`. Judges/visitors cannot wipe the live demo.
 
@@ -107,22 +120,33 @@ node scripts/bootstrap-hindsight.mjs
 
 ## Step 4 — Verify the live deployment (2 minutes)
 
-1. Open `https://<APP>/` → KPIs populated, Project Brief living page has content, Hindsight status shows **Connected**.
-2. **The Brain → Living Pages** — 6 pages with content; **Ask the Brain** returns a reflect answer (10–75s); **Recall** returns memories.
-3. **Work** — move a task with the arrows → toast "Status retained into Hindsight memory"; refresh → persists (Turso).
-4. **Error Intelligence → E-104** — Record attempt / Verify fix dialogs work; verify calls Hindsight Cloud sync-retain and schedules the *Known Failure Patterns* page refresh.
-5. **Decisions** — record a decision → toast "Synchronously retained in Hindsight".
-6. **GitHub Pulse** — click **Sync GitHub** (needs `GITHUB_TOKEN` env) → pulls the tracked repo's issues & PRs.
-7. **Agents & MCP** — snippets now show the deployed API URL automatically.
+1. Open `https://<APP>/` → landing page; **Explore live demo** opens `/p/proj_superior` → KPIs populated, Project Brief living page has content, Hindsight shows **Connected**.
+2. Demo project: **The Brain → Living Pages** (6 pages), **Ask the Brain** (10–75s), **Recall** return data; **Work** task move persists after reload; **Errors → E-104** shows dead ends + verified fix.
+3. **Create account** at `/login?mode=signup` → lands on `/projects` → **New project** → `/onboarding`:
+   - Step 1: enter a public repo (e.g. `owner/repo`) → creates the project with its own Hindsight bank.
+   - Step 2: ingestion retains README / structure / manifests / commits / GitHub items and creates the 6 living Pages (pages synthesise over ~30–60s).
+   - Step 3: generate an agent token, copy the hosted MCP command, run it in your agent → first call flips the onboarding card to **Agent connected** → **Enter dashboard**.
+4. **Agents & MCP** in a project: token list shows `last used`; revoke kills MCP access with 401.
+5. **Isolation spot-check:** `GET /api/projects/<yourProjectId>/overview` without the session cookie → `401`.
 
 ### Connecting agents to the deployed brain
 
-Any MCP-capable coding agent on any machine can use the deployed app (stdio MCP server from the repo → calls your HTTPS API):
+**Primary — hosted MCP (nothing to run locally):**
+
+```bash
+claude mcp add --transport http superior https://<APP>/api/mcp \
+  --header "Authorization: Bearer sup_agt_…"
+```
+
+Generate the `sup_agt_…` token in the dashboard: project → **Agents & MCP → Generate token**. One token = one project; it never grants workspace/settings access. Codex/OpenCode snippets are shown on the same page.
+
+**Optional — local stdio bridge** (`mcp/server.mjs` from this repo → calls your HTTPS API):
 
 ```bash
 # Claude Code
 claude mcp add superior \
   -e SUPERIOR_API_URL=https://<APP> \
+  -e SUPERIOR_AGENT_TOKEN=sup_agt_… \
   -e SUPERIOR_AGENT_NAME=claude-code \
   -- node /path/to/superior/mcp/server.mjs
 
@@ -130,12 +154,12 @@ claude mcp add superior \
 [mcp_servers.superior]
 command = "node"
 args = ["/path/to/superior/mcp/server.mjs"]
-env = { SUPERIOR_API_URL = "https://<APP>", SUPERIOR_AGENT_NAME = "codex" }
+env = { SUPERIOR_API_URL = "https://<APP>", SUPERIOR_AGENT_TOKEN = "sup_agt_…", SUPERIOR_AGENT_NAME = "codex" }
 ```
 
-Or connect agents directly to **Hindsight Cloud's native MCP endpoint** for memory-only tools: `https://api.hindsight.ai/mcp/superior/` with header `Authorization: Bearer <HINDSIGHT_API_KEY>`.
+Without `SUPERIOR_AGENT_TOKEN` the stdio bridge talks to the public demo project (`proj_superior`). You can also connect agents directly to **Hindsight Cloud's native MCP endpoint** for memory-only tools: `https://api.hindsight.ai/mcp/<bank>/` with header `Authorization: Bearer <HINDSIGHT_API_KEY>`.
 
-The cross-agent handoff demo also works against the deployed API (skip `--reset`, which is a local-only convenience):
+The cross-agent handoff demo also works against the deployed demo project (skip `--reset`, which is a local-only convenience):
 
 ```bash
 $env:SUPERIOR_API_URL="https://<APP>"
@@ -176,6 +200,8 @@ node scripts/demo-handoff.mjs
 
 - Set **`SEED_SECRET`** so `force=1` cannot be triggered by visitors.
 - Keep API keys only in Vercel env vars / local `.env.local` — `.gitignore` excludes `.env*` (except `.env.example`).
-- The app is a public demo: anyone with the URL can add tasks/errors/decisions (no auth in this hackathon build). If you need write protection, put Vercel Deployment Protection (password) or a small auth proxy in front — but note judges must still be able to open it.
-- Rotate the Hindsight / Turso / GitHub tokens if they are ever shared in chat or committed.
-- Hindsight Cloud keeps memory per bank; the bank is isolated to your API key/project.
+- **Multi-tenant isolation:** every `/api/projects/[projectId]/*` route checks access — public demo project (`proj_superior`) is open for judges; any other project requires a signed-in workspace member session **or** an agent bearer token bound to that exact project. Settings, token management, ingestion and deletion are owner-only.
+- **Agent tokens:** stored as SHA-256 hashes only (raw token shown once); one token = one project; revoke any time from **Agents & MCP**. Tokens cannot call workspace/settings routes. The public demo has token management disabled.
+- The **public demo project** (`/p/proj_superior`) is intentionally writable without login so judges can try every flow; don't store anything sensitive in it. `SEED_SECRET` protects the reset endpoint.
+- Rotate the Hindsight / Turso / GitHub / Supabase keys if they are ever shared in chat or committed. `SUPABASE_SERVICE_ROLE_KEY` is server-only — never expose it to the browser.
+- Hindsight Cloud keeps memory per bank; each project gets its own bank (`proj-<projectId>-<slug>`), isolated to your API key.

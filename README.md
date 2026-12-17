@@ -4,7 +4,9 @@
 
 Built for **HackwithHyderabad 4.0 — "AI Agents That Learn Using Hindsight"**.
 
-> **Live demo:** <https://superior-lake.vercel.app> · **Repo:** <https://github.com/1s1a1i/superior> · **Stack:** Vercel (app) + Turso (libSQL) + Hindsight Cloud (memory) — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+> **Live app:** <https://superior-lake.vercel.app> · **Public demo project:** <https://superior-lake.vercel.app/p/proj_superior> · **Repo:** <https://github.com/1s1a1i/superior> · **Stack:** Vercel (app) + Turso (libSQL) + Hindsight Cloud (memory) + Supabase Auth — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+>
+> **Multi-workspace product (v2):** sign in with Supabase Auth → get a personal workspace → create a project from a GitHub repo → each project gets **its own isolated Hindsight bank, its own six living Pages, its own structured data and its own agent tokens** → connect your agent first through a **hosted Streamable-HTTP MCP endpoint** (`https://<app>/api/mcp`) with one command. The original seeded project stays available as a public **Live demo** at `/p/proj_superior`.
 
 > **The problem:** every AI coding agent starts from zero. Context is trapped in per-tool sessions, stale docs and raw logs. The same bug gets debugged twice, settled decisions get re-litigated, and switching agents means explaining the project again.
 >
@@ -155,12 +157,14 @@ npm run dev          # http://localhost:3000
 ### 3. Seed the project brain
 
 ```powershell
-# (with the app running) create the SQLite state + mirror log
+# (with the app running) create the demo SQLite state + mirror log (scoped to proj_superior only)
 curl.exe -X POST "http://localhost:3000/api/seed?force=1"
 
-# retain everything into Hindsight and bootstrap the six living Pages (takes ~3-5 min on first run)
+# retain everything into the demo Hindsight bank and bootstrap the six living Pages (takes ~3-5 min on first run)
 node scripts/bootstrap-hindsight.mjs
 ```
+
+For a signed-in **user project**, none of this manual seeding is needed: `/onboarding` calls `POST /api/projects/<projectId>/ingest`, which reads the repo from GitHub, retains it into that project's own Hindsight bank and creates the six Pages.
 
 `bootstrap-hindsight.mjs` retains: project brief + 6 architecture components, 6 decisions, 5 error case files (including all attempts and verified fixes), features/tasks progress and the GitHub pulse. It then creates/patches the Pages with `tags_match: "any"` (see E-104) and polls until every page has synthesized content.
 
@@ -168,46 +172,53 @@ Pages are **not** rebuilt after every consolidation wave (`refresh_after_consoli
 
 ### 4. (Optional) Sync GitHub
 
-The tracked repository is `VishruthSai123/superior-brain`. Click **Sync GitHub** (or `POST /api/github/sync`); Superior uses your `gh` CLI session (or `GITHUB_TOKEN`) to pull issues and pull requests.
+The demo tracks `VishruthSai123/superior-brain`. Click **Sync GitHub** (or `POST /api/projects/proj_superior/github/sync`); Superior uses your `gh` CLI session (or `GITHUB_TOKEN`) to pull issues and pull requests. Each user project has its own `github_repo` and sync endpoint (`/api/projects/<projectId>/github/sync`).
 
-### 5. Connect your coding agents
+### 5. Connect your coding agents (hosted MCP — recommended)
+
+In the dashboard open your project → **Agents & MCP** → **Generate token**. A token is bound to exactly one project and can be revoked at any time. Then paste one command into your agent (no local server, no tunnel, nothing to keep running):
 
 **Claude Code**
 
 ```powershell
-claude mcp add superior -e SUPERIOR_API_URL=http://localhost:3000 -e SUPERIOR_AGENT_NAME=claude-code -- node C:/Users/VISHRUTH/supmcp/mcp/server.mjs
+claude mcp add --transport http superior https://superior-lake.vercel.app/api/mcp --header "Authorization: Bearer sup_agt_…"
 ```
 
 **Codex CLI** — append to `~/.codex/config.toml` (Codex reads TOML under `[mcp_servers.<name>]`; a JSON `mcpServers` block is ignored — that was error E-103):
 
 ```toml
 [mcp_servers.superior]
-command = "node"
-args = ["C:/Users/VISHRUTH/supmcp/mcp/server.mjs"]
-env = { SUPERIOR_API_URL = "http://localhost:3000", SUPERIOR_AGENT_NAME = "codex" }
+url = "https://superior-lake.vercel.app/api/mcp"
+http_headers = { Authorization = "Bearer sup_agt_…" }
 startup_timeout_sec = 20
 tool_timeout_sec = 180
 ```
 
-**OpenCode** — add to `~/.config/opencode/opencode.json` (OpenCode v2 nests local MCP servers under `mcp.servers`; older v1 builds read `mcp.<name>` directly):
+**OpenCode** — add to your `opencode.json`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "servers": {
-      "superior": {
-        "type": "local",
-        "command": ["node", "C:/Users/VISHRUTH/supmcp/mcp/server.mjs"],
-        "enabled": true,
-        "environment": { "SUPERIOR_API_URL": "http://localhost:3000", "SUPERIOR_AGENT_NAME": "opencode" }
-      }
+    "superior": {
+      "type": "remote",
+      "url": "https://superior-lake.vercel.app/api/mcp",
+      "headers": { "Authorization": "Bearer sup_agt_…" },
+      "enabled": true
     }
   }
 }
 ```
 
-Ask the agent: *"Use Superior's `get_project_context` before we start."*
+**Local stdio bridge (optional):** `mcp/server.mjs` exposes the same 13 tools over stdio for clients that cannot use HTTP MCP. Point it at the same token:
+
+```powershell
+claude mcp add superior -e SUPERIOR_API_URL=https://superior-lake.vercel.app -e SUPERIOR_AGENT_TOKEN=sup_agt_… -e SUPERIOR_AGENT_NAME=claude-code -- node C:/path/to/superior/mcp/server.mjs
+```
+
+Without a token the stdio bridge falls back to the public demo project (`proj_superior`). Ask the agent: *"Use Superior's `get_project_context` before we start."* — the first authenticated call marks the agent as connected in onboarding.
+
+**Onboarding flow:** `/` → sign in → `/onboarding`: **1)** connect a repo (or start blank), **2)** Superior retains README/structure/manifests/commits/issues/PRs into the project's Hindsight bank and builds its six living Pages, **3)** generate a token and copy the MCP command; the page detects the agent's first call live and unlocks the dashboard at `/p/<projectId>`.
 
 ---
 
@@ -216,31 +227,44 @@ Ask the agent: *"Use Superior's `get_project_context` before we start."*
 ```
 src/
   app/
-    (app)/                    # Dashboard pages (client components, shadcn/ui + Base UI)
+    page.tsx                  # Landing (sign in / live demo)
+    login/                    # Email + password auth (Supabase), optional GitHub OAuth
+    projects/                 # Workspace dashboard: project cards + new project
+    onboarding/               # 3-step wizard: repo → brain/Pages → connect agent first
+    auth/callback/            # Supabase OAuth / email-link callback
+    (app)/p/[projectId]/      # Project-scoped dashboard (layout resolves auth/demo access)
       page.tsx                # Overview
       brain/                  # Living Pages · Ask · Recall · Memory stream
       work/                   # Features + task board
       decisions/              # ADR log
       errors/ + errors/[id]/  # Error Intelligence case files
       github/                 # GitHub Pulse
-      agents/                 # Agents & MCP connection hub
+      agents/                 # Agent tokens + hosted MCP connection hub
     api/
-      overview/ tasks/ features/ decisions/ components/ activity/
-      errors/ (lookup, [id], attempts, verify)
-      brain/  (status, pages, pages/refresh, ask, recall, remember)
-      github/ (sync)   seed/
+      auth/ (login, signup, logout, providers, oauth/github)   me/
+      workspaces/[workspaceId]/projects/
+      projects/[projectId]/   # project settings, tokens, ingest, activity, overview, tasks, features,
+                              # decisions, components, errors/*, brain/*, github/*
+      mcp/                    # Hosted Streamable-HTTP MCP endpoint (Bearer sup_agt_…)
+      agent/me/               # Token → project resolution for the stdio bridge
+      seed/                   # Demo project seeding (force reset requires SEED_SECRET)
   lib/
-    db.ts                     # node:sqlite schema + realistic seed data
+    db.ts                     # libSQL (Turso / local SQLite) schema + demo seed
+    auth.ts / api-auth.ts     # Supabase auth, workspaces, agent tokens, project authorisation
+    ingest.ts                 # Repo → Hindsight ingestion + per-project living Pages
+    mcp-server.ts             # Shared 13-tool MCP server (used by /api/mcp)
+    mutations.ts              # Shared task/feature/decision/activity writes (REST + MCP)
     hindsight.ts              # Hindsight REST adapter (retain/recall/reflect/pages/stats)
     errors.ts                 # fingerprinting, dedupe, attempts, verify_fix, search
     queries.ts / github.ts    # overview aggregations, GitHub sync
-  components/                 # app shell + shadcn/ui primitives + markdown + ui-kit
-mcp/server.mjs                # Superior MCP server (stdio, 13 tools)
+  components/                 # app shell (workspace switcher), project context, shadcn/ui primitives
+mcp/server.mjs                # Optional stdio bridge (13 tools, token or demo mode)
 scripts/
-  bootstrap-hindsight.mjs     # seed Hindsight bank + create/refresh living Pages
+  migrate-multitenant.mjs     # adds multi-tenant tables/columns + demo workspace
+  bootstrap-hindsight.mjs     # seed the demo Hindsight bank + living Pages
   demo-handoff.mjs            # cross-agent handoff demo (Claude Code → Codex)
   test-mcp.mjs                # MCP smoke tests (read / workflow / recall)
-data/superior.db              # SQLite (gitignored, recreated by seed)
+data/superior.db              # local SQLite (gitignored; cloud uses Turso)
 ```
 
 ## Environment variables
@@ -254,7 +278,11 @@ data/superior.db              # SQLite (gitignored, recreated by seed)
 | `TURSO_DATABASE_URL` | — | app — when set, uses hosted Turso (libSQL) instead of the local SQLite file |
 | `TURSO_AUTH_TOKEN` | — | app — Turso token |
 | `SUPERIOR_DB_PATH` | `./data/superior.db` | app — local SQLite path (ignored when `TURSO_DATABASE_URL` is set) |
-| `SUPERIOR_API_URL` | `http://localhost:3000` | MCP server, scripts |
+| `NEXT_PUBLIC_SUPABASE_URL` | — | app — Supabase project URL (auth only) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | — | app — Supabase anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | — | app — server-only: creates confirmed users on sign-up (never sent to the browser) |
+| `SUPERIOR_API_URL` | `http://localhost:3000` | MCP server, scripts, MCP snippet base URL |
+| `SUPERIOR_AGENT_TOKEN` | — | stdio bridge only — project-scoped `sup_agt_…` token (falls back to the demo project when unset) |
 | `SUPERIOR_AGENT_NAME` | `mcp-agent` | MCP server (stamped on writes) |
 | `GITHUB_TOKEN` | falls back to `gh auth token` | GitHub sync (required on Vercel) |
 | `SEED_SECRET` | — | when set, `POST /api/seed?force=1` requires `x-seed-secret` / `?secret=` |
@@ -283,7 +311,8 @@ The codebase is environment-driven:
 - **Production build:** `npm run build && npm run start` passes with all API routes dynamic.
 - **Post-deploy seeding:** `POST https://<app>/api/seed` (once on the empty DB) then `SUPERIOR_API_URL=https://<app> HINDSIGHT_URL=https://api.hindsight.ai HINDSIGHT_API_KEY=… node scripts/bootstrap-hindsight.mjs` — the bootstrap script is fully remote (it marks mirror state through `POST /api/brain/memory-status`, no local SQLite access).
 - **Safety:** `POST /api/seed?force=1` is blocked unless `SEED_SECRET` is configured and supplied via `x-seed-secret`; set `GITHUB_TOKEN` on Vercel so **Sync GitHub** works without the `gh` CLI.
-- **Agents against the cloud brain:** point `mcp/server.mjs` at the deployed URL (`SUPERIOR_API_URL=https://<app>`) — MCP remains local stdio, tools call your HTTPS API; or use Hindsight Cloud's native MCP endpoint `https://api.hindsight.ai/mcp/superior/` with the Bearer key.
+- **Agents against the cloud brain:** use the **hosted MCP endpoint** `https://<app>/api/mcp` with a per-project `Authorization: Bearer sup_agt_…` token generated in the dashboard (or set `SUPERIOR_API_URL` + `SUPERIOR_AGENT_TOKEN` for the stdio bridge). Hindsight Cloud's native MCP endpoint `https://api.hindsight.ai/mcp/<bank>/` remains available for inspecting a project's raw bank.
+- **Auth & isolation:** Supabase Auth (email + password; GitHub OAuth if enabled on the Supabase project). Every `/api/projects/[projectId]/*` route checks: public demo project → open; agent bearer token → must belong to that project; signed-in user → must be a member of the project's workspace. Settings, tokens, ingestion and deletion are owner-only; agent tokens can use the 13 MCP tools for their one project only.
 
 ## Credits & licenses
 

@@ -7,7 +7,11 @@ const serverPath = path.join(process.cwd(), "mcp", "server.mjs");
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [serverPath],
-  env: { ...process.env, SUPERIOR_API_URL: "http://localhost:3000", SUPERIOR_AGENT_NAME: "mcp-smoke-test" },
+  env: {
+    ...process.env,
+    SUPERIOR_API_URL: process.env.SUPERIOR_API_URL || "http://localhost:3000",
+    SUPERIOR_AGENT_NAME: "mcp-smoke-test",
+  },
   stderr: "pipe",
 });
 transport.stderr?.on("data", (d) => process.stderr.write("[server] " + d));

@@ -16,6 +16,34 @@ export interface Project {
   bank_id: string;
   mission: string;
   created_at: string;
+  workspace_id?: string;
+  is_demo?: number;
+  status?: string;
+  default_branch?: string;
+  created_by?: string | null;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  owner_id: string | null;
+  is_demo: number;
+  created_at: string;
+}
+
+export interface AgentTokenRow {
+  id: string;
+  project_id: string;
+  workspace_id: string | null;
+  label: string;
+  agent: string | null;
+  token_prefix: string;
+  token_hash: string;
+  created_by: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
 }
 
 export interface Component {
