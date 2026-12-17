@@ -18,51 +18,61 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AgentAvatar, AgentPill, PageHeader } from "@/components/ui-kit";
 import { timeAgo } from "@/lib/format";
 
-const PATH = "C:/Users/VISHRUTH/supmcp/mcp/server.mjs";
-
-const SNIPPETS: Record<string, { label: string; file: string; code: string; note: string }> = {
-  claude: {
-    label: "Claude Code",
-    file: "one command",
-    code: `claude mcp add superior \\
-  -e SUPERIOR_API_URL=http://localhost:3000 \\
+// Snippets are generated from the app's runtime facts (current MCP server path + API URL),
+// so they stay correct wherever Superior is checked out or however it is hosted.
+function buildSnippets(mcpPath: string, apiUrl: string): Record<string, { label: string; file: string; code: string; note: string }> {
+  return {
+    claude: {
+      label: "Claude Code",
+      file: "one command",
+      code: `claude mcp add superior \\
+  -e SUPERIOR_API_URL=${apiUrl} \\
   -e SUPERIOR_AGENT_NAME=claude-code \\
-  -- node ${PATH}`,
-    note: "Adds Superior at user scope. Verify with `claude mcp list`, then ask Claude Code: “Use Superior to get project context before we start.”",
-  },
-  codex: {
-    label: "Codex CLI",
-    file: "~/.codex/config.toml",
-    code: `[mcp_servers.superior]
+  -- node ${mcpPath}`,
+      note: "Adds Superior at user scope. Verify with `claude mcp list`, then ask Claude Code: “Use Superior to get project context before we start.”",
+    },
+    codex: {
+      label: "Codex CLI",
+      file: "~/.codex/config.toml",
+      code: `[mcp_servers.superior]
 command = "node"
-args = ["${PATH}"]
-env = { SUPERIOR_API_URL = "http://localhost:3000", SUPERIOR_AGENT_NAME = "codex" }
+args = ["${mcpPath}"]
+env = { SUPERIOR_API_URL = "${apiUrl}", SUPERIOR_AGENT_NAME = "codex" }
 startup_timeout_sec = 20
 tool_timeout_sec = 180`,
-    note: "Codex reads TOML under [mcp_servers.<name>] — a Claude-style mcpServers JSON block is silently ignored (that was error E-103).",
-  },
-  opencode: {
-    label: "OpenCode",
-    file: "opencode.json",
-    code: `{
+      note: "Codex reads TOML under [mcp_servers.<name>] — a Claude-style mcpServers JSON block is silently ignored (that was error E-103).",
+    },
+    opencode: {
+      label: "OpenCode",
+      file: "opencode.json",
+      code: `{
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
       "superior": {
         "type": "local",
-        "command": ["node", "${PATH}"],
+        "command": ["node", "${mcpPath}"],
         "enabled": true,
         "environment": {
-          "SUPERIOR_API_URL": "http://localhost:3000",
+          "SUPERIOR_API_URL": "${apiUrl}",
           "SUPERIOR_AGENT_NAME": "opencode"
         }
       }
     }
   }
 }`,
-    note: "Merged into your OpenCode config automatically. Restart OpenCode after adding or editing the server.",
-  },
-};
+      note: "Merged into your OpenCode config automatically. Restart OpenCode after adding or editing the server.",
+    },
+  };
+}
+
+interface RuntimeInfo {
+  apiUrl: string;
+  mcpPath: string;
+  controlPlaneUrl: string;
+  hindsightUrl: string;
+  bank: string;
+}
 
 const TOOLS: { name: string; desc: string; tag: string }[] = [
   { name: "get_project_context", desc: "The briefing an agent gets first: current state, focus tasks, decisions, open errors, recent activity and a Hindsight synthesis.", tag: "read" },
@@ -95,6 +105,30 @@ interface EventRow {
 export default function AgentsPage() {
   const [copied, setCopied] = useState("");
   const [events, setEvents] = useState<EventRow[] | null>(null);
+  const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
+
+  useEffect(() => {
+    fetch("/api/brain/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((s) => {
+        if (!s?.server) return;
+        setRuntime({
+          apiUrl: s.server.api_url || "http://localhost:3000",
+          mcpPath: s.server.mcp_path || "mcp/server.mjs",
+          controlPlaneUrl: s.server.control_plane_url || "http://localhost:9999",
+          hindsightUrl: s.hindsight?.url || "http://localhost:8888",
+          bank: s.hindsight?.bank || "superior",
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  const apiUrl = runtime?.apiUrl || "http://localhost:3000";
+  const mcpPath = runtime?.mcpPath || "mcp/server.mjs";
+  const snippets = buildSnippets(mcpPath, apiUrl);
+  const controlPlaneUrl = runtime?.controlPlaneUrl || "http://localhost:9999";
+  const hindsightUrl = runtime?.hindsightUrl || "http://localhost:8888";
+  const bank = runtime?.bank || "superior";
 
   const load = useCallback(async () => {
     try {
@@ -141,7 +175,7 @@ export default function AgentsPage() {
         subtitle="Superior exposes its project brain through an MCP server. Claude Code, Codex, OpenCode or any MCP client gets the same context on connect, and every write flows back into Hindsight for the next agent."
         actions={
           <>
-            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />}>
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href={controlPlaneUrl} target="_blank" rel="noreferrer" />}>
               <ArrowUpRight className="size-3.5" /> Hindsight explorer
             </Button>
             <Button variant="outline" size="sm" onClick={load}>
@@ -193,19 +227,19 @@ export default function AgentsPage() {
             <div className="px-5 pt-5">
               <h2 className="text-[15px] font-semibold tracking-tight text-white">Connect an agent to Superior</h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-neutral-500">
-                The MCP server runs locally over stdio and talks to this app on <span className="mono text-neutral-400">:3000</span>. No extra process to host.
+                The MCP server runs locally over stdio and talks to this app&apos;s REST API at <span className="mono text-neutral-400">{apiUrl}</span>. No extra process to host.
               </p>
             </div>
             <div className="px-5 pb-5 pt-4">
               <Tabs defaultValue="claude">
                 <TabsList className="no-scrollbar h-10 max-w-full justify-start overflow-x-auto rounded-full border border-white/[0.07] bg-white/[0.03] p-1">
-                  {Object.entries(SNIPPETS).map(([k, v]) => (
+                  {Object.entries(snippets).map(([k, v]) => (
                     <TabsTrigger key={k} value={k} className={TAB_CLASS}>
                       {v.label}
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                {Object.entries(SNIPPETS).map(([k, v]) => (
+                {Object.entries(snippets).map(([k, v]) => (
                   <TabsContent key={k} value={k} className="mt-3">
                     <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#1a1a1a]">
                       <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2">
@@ -279,10 +313,10 @@ export default function AgentsPage() {
             </div>
             <div className="px-5 pb-5 pt-3">
               <div className="divide-y divide-white/[0.06] text-[12px]">
-                <Row label="API server" value="http://localhost:8888" />
-                <Row label="Memory bank" value="superior" mono />
-                <Row label="Bank MCP" value="http://localhost:8888/mcp/superior/" mono />
-                <Row label="Control Plane" value="http://localhost:9999" />
+                <Row label="API server" value={hindsightUrl} />
+                <Row label="Memory bank" value={bank} mono />
+                <Row label="Bank MCP" value={`${hindsightUrl}/mcp/${bank}/`} mono />
+                <Row label="Control Plane" value={controlPlaneUrl} />
               </div>
               <p className="mt-3.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-[12px] leading-relaxed text-neutral-500">
                 Superior owns the typed workflow layer (errors, tasks, decisions). Hindsight owns memory: retain · recall · reflect · observations · living Pages. Both are open and inspectable.

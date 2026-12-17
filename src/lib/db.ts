@@ -112,19 +112,20 @@ const DAY = 24 * HOUR;
 export function nextId(prefix: string, table: string, idCol = "id", width = 3): string {
   const db = getDb();
   const rows = db.prepare(`SELECT ${idCol} AS id FROM ${table}`).all() as { id: string }[];
-  let max = 100;
-  for (const r of rows) {
-    const m = String(r.id).match(/(\d+)$/);
-    if (m) max = Math.max(max, parseInt(m[1], 10));
-  }
-  // For error ids start from 105 so new errors are E-106+
   if (prefix === "E-") {
+    // Error ids continue the seeded case series (E-101…E-105 → next is E-106+)
     let emax = 105;
     for (const r of rows) {
       const m = String(r.id).match(/^E-(\d+)$/);
       if (m) emax = Math.max(emax, parseInt(m[1], 10));
     }
     return `E-${emax + 1}`;
+  }
+  // Continue from the highest numeric suffix actually present (e.g. F-09 → F-10, D-006 → D-007, T-115 → T-116)
+  let max = 0;
+  for (const r of rows) {
+    const m = String(r.id).match(/(\d+)$/);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
   }
   return `${prefix}${String(max + 1).padStart(width, "0")}`;
 }

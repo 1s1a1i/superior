@@ -13,6 +13,8 @@ import type { GithubItem } from "@/lib/types";
 
 interface Meta {
   synced_at: string | null;
+  repo?: string;
+  repo_url?: string;
   repo_meta: { full_name?: string; description?: string; stars?: number; open_issues?: number } | null;
 }
 
@@ -116,7 +118,7 @@ export default function GithubPage() {
   const openIssues = issues.filter((i) => i.state === "open").length;
   const openPrs = prs.filter((i) => i.state === "open").length;
   const mergedPrs = prs.filter((i) => i.state === "merged").length;
-  const repoName = meta.repo_meta?.full_name || "VishruthSai123/superior-brain";
+  const repoName = meta.repo_meta?.full_name || meta.repo || "repository";
 
   return (
     <div>

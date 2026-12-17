@@ -124,6 +124,8 @@ export interface ErrorCaseDetail extends ErrorCase {
   attempts: ErrorAttempt[];
   solutions: ErrorSolution[];
   related_task?: Task | null;
+  /** Hindsight sync state of the latest verified fix: stored | queued | failed | null */
+  fix_memory_status?: string | null;
 }
 
 export interface ActivityEvent {

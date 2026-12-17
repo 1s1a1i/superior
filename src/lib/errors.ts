@@ -84,7 +84,16 @@ export function getErrorDetail(id: string): ErrorCaseDetail | null {
   const attempts = rows<ErrorAttempt>(`SELECT * FROM error_attempts WHERE error_id = ? ORDER BY datetime(created_at) ASC`, id);
   const solutions = rows<ErrorSolution>(`SELECT * FROM error_solutions WHERE error_id = ? ORDER BY datetime(verified_at) DESC`, id);
   const related_task = e.related_task_id ? row<import("./types").Task>(`SELECT * FROM tasks WHERE id = ?`, e.related_task_id) || null : null;
-  return { ...e, attempts, solutions, related_task: related_task || null };
+  let fix_memory_status: string | null = null;
+  if (solutions.length) {
+    const me = row<{ status: string }>(
+      `SELECT status FROM memory_events WHERE project_id = ? AND kind = 'fix' AND ref_id = ? ORDER BY id DESC LIMIT 1`,
+      PROJECT_ID,
+      solutions[0].id
+    );
+    fix_memory_status = me?.status || null;
+  }
+  return { ...e, attempts, solutions, related_task: related_task || null, fix_memory_status };
 }
 
 function logMemory(kind: string, refId: string, summary: string, status: string, tags: string[]) {
@@ -336,7 +345,8 @@ export async function verifyFix(
   );
   db.prepare(`UPDATE errors SET status = 'resolved', resolved_at = ?, last_seen_at = ?, last_agent = ? WHERE id = ?`).run(now, now, verifiedBy, errorId);
   addEvent(PROJECT_ID, "fix", verifiedBy, `Verified fix for ${errorId}`, input.fix_summary.slice(0, 180));
-  logMemory("fix", solId, `Verified fix ${solId} for ${errorId}: ${input.fix_summary.slice(0, 120)}`, "stored", projectTags("superior", "fix"));
+  // Record the mirror as queued first; it only becomes "stored" after Hindsight actually confirms the retain.
+  logMemory("fix", solId, `Verified fix ${solId} for ${errorId}: ${input.fix_summary.slice(0, 120)}`, "queued", projectTags("superior", "fix"));
 
   const updated = getErrorDetail(errorId)!;
   const text = errorDocumentText(updated);
@@ -358,6 +368,7 @@ export async function verifyFix(
       { async: false, timeoutMs: 90_000 }
     );
     hindsight.stored = true;
+    db.prepare(`UPDATE memory_events SET status = 'stored' WHERE project_id = ? AND kind = 'fix' AND ref_id = ?`).run(PROJECT_ID, solId);
     // Any Page about failures is now stale — refresh it in the background.
     try {
       const models = await hsListMentalModels(DEFAULT_BANK, { detail: "metadata" });
@@ -371,9 +382,11 @@ export async function verifyFix(
     }
   } catch (e) {
     hindsight.error = e instanceof Error ? e.message.slice(0, 300) : String(e);
+    db.prepare(`UPDATE memory_events SET status = 'failed' WHERE project_id = ? AND kind = 'fix' AND ref_id = ?`).run(PROJECT_ID, solId);
   }
 
-  return { error: updated, solution: updated.solutions.find((s) => s.id === solId)!, hindsight };
+  const finalDetail = getErrorDetail(errorId)!;
+  return { error: finalDetail, solution: finalDetail.solutions.find((s) => s.id === solId)!, hindsight };
 }
 
 export function searchErrors(query: string): { query: string; matches: ErrorCaseDetail[] } {

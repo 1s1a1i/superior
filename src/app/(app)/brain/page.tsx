@@ -47,6 +47,8 @@ interface PagesPayload {
 
 interface BrainStatus {
   hindsight: { ok: boolean; url: string; bank: string };
+  project: { name: string; slug: string; repo: string; bank: string } | null;
+  server: { api_url: string; mcp_path: string; control_plane_url: string };
   stats: Record<string, unknown> | null;
   pages: { id: string; name: string; chars: number; is_stale: boolean }[];
   memory_events: { total: number; stored: number; by_status: Record<string, number> };
@@ -166,7 +168,12 @@ export default function BrainPage() {
         subtitle={`Every memory lives in Hindsight bank "${pagesData?.bank || "superior"}". Pages are living documents Hindsight rewrites from consolidated observations as the project learns.`}
         actions={
           <>
-            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />}>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<a href={status?.server?.control_plane_url || "http://localhost:9999"} target="_blank" rel="noreferrer" />}
+            >
               <ArrowUpRight className="size-3.5" /> Memory explorer
             </Button>
             <Button size="sm" onClick={() => refreshPage()} disabled={refreshing !== "" || !online}>

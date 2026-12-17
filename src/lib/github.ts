@@ -98,6 +98,13 @@ export async function syncGitHub(): Promise<SyncResult> {
   // Preserve error links that already exist for the same item number + kind
   const existing = db.prepare(`SELECT kind, number, linked_error_id FROM github_items WHERE project_id = ?`).all(PROJECT_ID) as { kind: string; number: number; linked_error_id: string | null }[];
   const linkMap = new Map(existing.map((r) => [`${r.kind}:${r.number}`, r.linked_error_id]));
+  const knownErrors = new Set((db.prepare(`SELECT id FROM errors WHERE project_id = ?`).all(PROJECT_ID) as { id: string }[]).map((r) => r.id));
+  // Link an item to a known error case when its title/body references one (e.g. "Tracked as error case E-104").
+  const linkFor = (kind: string, number: number, title: string, body: string | null | undefined): string | null => {
+    const mentioned = `${title}\n${body || ""}`.match(/\bE-\d{3}\b/g) || [];
+    const match = mentioned.find((m) => knownErrors.has(m));
+    return match || linkMap.get(`${kind}:${number}`) || null;
+  };
 
   const now = nowIso();
   db.exec("BEGIN IMMEDIATE");
@@ -124,7 +131,7 @@ export async function syncGitHub(): Promise<SyncResult> {
         (it.body || "").slice(0, 2000),
         it.created_at || now,
         it.updated_at || now,
-        linkMap.get(`issue:${it.number}`) || null
+        linkFor("issue", it.number, it.title, it.body)
       );
       issueCount++;
     }
@@ -144,7 +151,7 @@ export async function syncGitHub(): Promise<SyncResult> {
         (pr.body || "").slice(0, 2000),
         pr.created_at || now,
         pr.updated_at || now,
-        linkMap.get(`pr:${pr.number}`) || null
+        linkFor("pr", pr.number, pr.title, pr.body)
       );
       prCount++;
     }

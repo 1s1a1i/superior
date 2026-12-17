@@ -45,6 +45,8 @@ const NAV = [
 
 interface StatusPayload {
   hindsight: { ok: boolean; url: string; bank: string };
+  project: { name: string; slug: string; repo: string; bank: string } | null;
+  server: { api_url: string; mcp_path: string; control_plane_url: string };
   stats: Record<string, unknown> | null;
   pages: { id: string; name: string; chars: number }[];
   memory_events: { total: number; stored: number };
@@ -74,6 +76,9 @@ function SidebarBody({
   const online = status?.hindsight?.ok ?? false;
   const memoryCount = status ? Math.max(num(status.stats?.total_nodes), status.memory_events?.stored || 0) : 0;
   const pageCount = status?.pages?.length || 0;
+  const projectName = status?.project?.name || "Superior";
+  const projectRepo = status?.project?.repo || "";
+  const controlPlaneUrl = status?.server?.control_plane_url || "http://localhost:9999";
 
   return (
     <>
@@ -89,12 +94,12 @@ function SidebarBody({
       {/* Project */}
       <div className="mx-4 mb-3 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-[13px] font-medium text-neutral-100">Superior</span>
+          <span className="truncate text-[13px] font-medium text-neutral-100">{projectName}</span>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.07] px-1.5 py-0.5 text-[10px] text-neutral-400">
             <GitBranch className="size-2.5" /> main
           </span>
         </div>
-        <div className="mt-1 truncate text-[11.5px] text-neutral-500">VishruthSai123/superior-brain</div>
+        <div className="mt-1 truncate text-[11.5px] text-neutral-500">{projectRepo || "Project memory bank"}</div>
       </div>
 
       {/* Navigation */}
@@ -144,7 +149,7 @@ function SidebarBody({
               : "Memory engine is not reachable on :8888."}
           </div>
           <a
-            href="http://localhost:9999"
+            href={controlPlaneUrl}
             target="_blank"
             rel="noreferrer"
             className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-neutral-300 transition-colors hover:text-white"

@@ -304,7 +304,12 @@ export default function ErrorDetailPage() {
                 </div>
                 {verified && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-neutral-400">
-                    <span className="size-1.5 rounded-full bg-emerald-400" /> Stored in Hindsight
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        detail.fix_memory_status === "stored" ? "bg-emerald-400" : detail.fix_memory_status === "failed" ? "bg-rose-400" : "bg-amber-400"
+                      }`}
+                    />
+                    {detail.fix_memory_status === "stored" ? "Stored in Hindsight" : detail.fix_memory_status === "failed" ? "Hindsight sync failed" : "Hindsight sync pending"}
                   </span>
                 )}
               </div>

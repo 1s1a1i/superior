@@ -30,19 +30,21 @@ tool_timeout_sec = 180
 
 ## OpenCode
 
-Add to `opencode.json` (project or global):
+Add to `~/.config/opencode/opencode.json` (project or global). OpenCode v2 nests local MCP servers under `mcp.servers`; older v1 builds read `mcp.<name>` directly:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "superior": {
-      "type": "local",
-      "command": ["node", "C:/Users/VISHRUTH/supmcp/mcp/server.mjs"],
-      "enabled": true,
-      "environment": {
-        "SUPERIOR_API_URL": "http://localhost:3000",
-        "SUPERIOR_AGENT_NAME": "opencode"
+    "servers": {
+      "superior": {
+        "type": "local",
+        "command": ["node", "C:/Users/VISHRUTH/supmcp/mcp/server.mjs"],
+        "enabled": true,
+        "environment": {
+          "SUPERIOR_API_URL": "http://localhost:3000",
+          "SUPERIOR_AGENT_NAME": "opencode"
+        }
       }
     }
   }
