@@ -215,8 +215,10 @@ async function bootstrapPages() {
     tags_match: p.tags_match,
     fact_types: ["world", "experience", "observation"],
     exclude_mental_models: true,
-    refresh_after_consolidation: true,
-    min_refresh_interval_seconds: 20,
+    // Pages are refreshed explicitly (UI button, verify_fix) instead of after every consolidation wave:
+    // a cascading auto-refresh storm keeps Hindsight's LLM workers busy and makes recall slow.
+    refresh_after_consolidation: false,
+    min_refresh_interval_seconds: 60,
   });
   // NOTE: tags_match is set explicitly to "any" on purpose. A multi-tag mental model defaults to
   // all_strict and rebuilds from zero memories (empty page) — that pitfall is error case E-104.

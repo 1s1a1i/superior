@@ -132,9 +132,12 @@ $HOME\.hindsight\venv\Scripts\python.exe -m pip install --no-cache-dir "hindsigh
 $env:HINDSIGHT_API_LLM_PROVIDER="openai-codex"     # or: groq / openai / gemini / anthropic / ...
 # $env:HINDSIGHT_API_LLM_API_KEY="..."              # only needed for API-key providers
 $env:HINDSIGHT_API_EMBEDDINGS_PROVIDER="onnx"       # local ONNX embeddings, no PyTorch
-$env:HINDSIGHT_API_RERANKER_PROVIDER="flashrank"    # small local cross-encoder
+$env:HINDSIGHT_API_RERANKER_PROVIDER="rrf"          # instant RRF ranking (flashrank works too but is slow on CPU once the bank grows)
+$env:HINDSIGHT_API_WORKER_ID="superior-local"       # stable worker id across restarts
 $HOME\.hindsight\venv\Scripts\hindsight-api.exe
 ```
+
+> **Reranker tip:** with the local FlashRank cross-encoder, recall on a ~100-memory bank scored ~250 candidates in 15–60s on CPU. Switching `HINDSIGHT_API_RERANKER_PROVIDER=rrf` keeps Hindsight's four retrieval strategies + reciprocal-rank fusion and brings recall down to ~2–4s. Use FlashRank/ONNX rerankers (or Hindsight Inference) when you need maximum ranking quality and have the CPU/GPU budget.
 
 API: `http://localhost:8888` (health: `/health`, OpenAPI docs: `/docs`). The first start downloads the ONNX embedding model and starts embedded PostgreSQL (`pg0`) in `~/.hindsight/data`.
 
@@ -158,6 +161,8 @@ node scripts/bootstrap-hindsight.mjs
 ```
 
 `bootstrap-hindsight.mjs` retains: project brief + 6 architecture components, 6 decisions, 5 error case files (including all attempts and verified fixes), features/tasks progress and the GitHub pulse. It then creates/patches the Pages with `tags_match: "any"` (see E-104) and polls until every page has synthesized content.
+
+Pages are **not** rebuilt after every consolidation wave (`refresh_after_consolidation: false`): a cascade of background LLM refreshes keeps Hindsight's workers busy and slows recall. Refresh them on demand from **The Brain → Refresh all pages / Rewrite from memory**, or automatically for *Known Failure Patterns* when `verify_fix` resolves an error.
 
 ### 4. (Optional) Sync GitHub
 

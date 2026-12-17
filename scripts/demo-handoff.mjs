@@ -27,7 +27,8 @@ async function connectAgent(agentName) {
     env: { ...process.env, SUPERIOR_API_URL: APP, SUPERIOR_AGENT_NAME: agentName },
     stderr: "pipe",
   });
-  const client = new Client({ name: `superior-demo-${agentName}`, version: "1.0.0" });
+  // Raise the client-side request timeout: Hindsight reflect/page work can take longer than the 60s default.
+  const client = new Client({ name: `superior-demo-${agentName}`, version: "1.0.0" }, { capabilities: {}, timeout: 240_000 });
   await client.connect(transport);
   return client;
 }

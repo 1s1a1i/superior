@@ -12,7 +12,7 @@ const transport = new StdioClientTransport({
 });
 transport.stderr?.on("data", (d) => process.stderr.write("[server] " + d));
 
-const client = new Client({ name: "superior-smoke", version: "1.0.0" });
+const client = new Client({ name: "superior-smoke", version: "1.0.0" }, { capabilities: {}, timeout: 240_000 });
 await client.connect(transport);
 const tools = await client.listTools();
 console.log("TOOLS:", tools.tools.map((t) => t.name).join(", "));
