@@ -4,6 +4,8 @@
 
 Built for **HackwithHyderabad 4.0 — "AI Agents That Learn Using Hindsight"**.
 
+> **Live demo:** <https://superior-lake.vercel.app> · **Repo:** <https://github.com/1s1a1i/superior> · **Stack:** Vercel (app) + Turso (libSQL) + Hindsight Cloud (memory) — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+
 > **The problem:** every AI coding agent starts from zero. Context is trapped in per-tool sessions, stale docs and raw logs. The same bug gets debugged twice, settled decisions get re-litigated, and switching agents means explaining the project again.
 >
 > **The idea:** make development context a first-class, curated, queryable artifact outside any single agent — with a dedicated **error intelligence** system that remembers what already failed and which fix was actually verified.
