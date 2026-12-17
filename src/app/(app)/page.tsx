@@ -222,7 +222,7 @@ export default function OverviewPage() {
             <Button variant="outline" size="sm" onClick={syncGithub} disabled={syncing} className="h-8 border-white/10 bg-white/[0.03]">
               <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} /> {syncing ? "Syncing…" : "Sync GitHub"}
             </Button>
-            <Button size="sm" render={<Link href="/brain" />} className="h-8 bg-indigo-500 text-white hover:bg-indigo-400">
+            <Button size="sm" nativeButton={false} render={<Link href="/brain" />} className="h-8 bg-indigo-500 text-white hover:bg-indigo-400">
               <Sparkles className="size-3.5" /> Ask the Brain
             </Button>
           </>
@@ -301,7 +301,7 @@ export default function OverviewPage() {
               <Button variant="ghost" size="sm" onClick={refreshPages} disabled={refreshing} className="h-7 px-2 text-[11.5px] text-muted-foreground hover:text-foreground">
                 <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh
               </Button>
-              <Button variant="ghost" size="sm" render={<Link href="/brain" />} className="h-7 px-2 text-[11.5px] text-indigo-300 hover:text-indigo-200">
+              <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/brain" />} className="h-7 px-2 text-[11.5px] text-indigo-300 hover:text-indigo-200">
                 Open Brain <ArrowUpRight className="size-3" />
               </Button>
             </div>

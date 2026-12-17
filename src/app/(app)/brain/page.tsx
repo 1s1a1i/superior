@@ -166,7 +166,7 @@ export default function BrainPage() {
         subtitle={`Every memory lives in Hindsight bank "${pagesData?.bank || "superior"}" — Pages are living documents Hindsight rewrites from consolidated observations as the project learns.`}
         actions={
           <>
-            <Button variant="outline" size="sm" render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
               <ExternalLink className="size-3.5" /> Memory Explorer
             </Button>
             <Button variant="outline" size="sm" onClick={() => refreshPage()} disabled={refreshing !== "" || !online} className="h-8 border-white/10 bg-white/[0.03]">

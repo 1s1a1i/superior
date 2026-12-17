@@ -148,7 +148,7 @@ export default function AgentsPage() {
         subtitle="Superior exposes its project brain through an MCP server. Claude Code, Codex, OpenCode or any MCP client gets the same context on connect, and every write flows back into Hindsight for the next agent."
         actions={
           <>
-            <Button variant="outline" size="sm" render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href="http://localhost:9999" target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
               <ExternalLink className="size-3.5" /> Hindsight Explorer
             </Button>
             <Button variant="outline" size="sm" onClick={load} className="h-8 border-white/10 bg-white/[0.03]">

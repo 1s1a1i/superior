@@ -124,7 +124,7 @@ export default function GithubPage() {
         subtitle="GitHub items are imported as first-class project context and linked to error case files and tasks — so agents see what humans and other agents are already tracking."
         actions={
           <>
-            <Button variant="outline" size="sm" render={<a href={`https://github.com/${repoName}`} target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href={`https://github.com/${repoName}`} target="_blank" rel="noreferrer" />} className="h-8 border-white/10 bg-white/[0.03]">
               <GitFork className="size-3.5" /> Open repo
             </Button>
             <Button size="sm" onClick={sync} disabled={syncing} className="h-8 bg-indigo-500 text-white hover:bg-indigo-400">
